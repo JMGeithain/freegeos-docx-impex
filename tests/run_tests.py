@@ -179,5 +179,33 @@ check("t11 tabelle", out.count("tbl=1") == 4 and "bold=1 tabs=2 tab0=144 tab1=28
 check("t11 listen", out.count("prefix=[<A5> ]") == 4 and "prefix=[3. ]" in out, out)
 
 
+# 12: tiefe Verschachtelung (kein Span-Stapel im DOCX-Scanner:
+# Runs sind flach, Tiefen sind unbegrenzte Zaehler). 12x
+# mc:Fallback und 12x w:del um einen Lauf muessen den Text
+# unterdruecken, danach muss ein normaler fetter Lauf wieder
+# sauber ankommen - der ODT-Span-Ueberlauf kann hier nicht
+# auftreten.
+p = os.path.join(HERE, "t12.docx")
+inner = '<w:r><w:t>Versteckt</w:t></w:r>'
+body = ('<w:p>' + '<mc:Fallback>' * 12 + inner + '</mc:Fallback>' * 12 +
+        '<w:del>' * 12 + inner + '</w:del>' * 12 +
+        '<w:r><w:rPr><w:b/></w:rPr><w:t>Sichtbar</w:t></w:r></w:p>')
+docx(p, body)
+rc, out = run(p)
+check("t12 tief verschachtelt unterdrueckt", "Versteckt" not in out, out)
+check("t12 danach normal fett", "Sichtbar" in out and "b=1" in out, out)
+
+# 13: JPEG-Fehlerpfad in manager.asm (Regression: MemAlloc-
+# Fehlschlag in _set_error_handler muss Rueckgabe 1 mit
+# Null-Handle melden, nicht Erfolg 0 - sonst laeuft
+# DecodeJpeg mit leerem Fehlerkontext weiter). Hostseitig
+# nur als Quelltext-Waechter pruefbar, der echte Lauf ist
+# der GeoWrite-Test.
+asm = open(os.path.join(HERE, "..", "manager.asm"),
+           encoding="utf-8", errors="replace").read()
+check("t13 jpeg-fehlerpfad meldet fehlschlag",
+      "jz\treturnErr" in asm and "mov\tax, 1" in asm
+      and "jz\treturnMem" not in asm, asm[-2000:])
+
 print("FEHLER:", len(fails))
 sys.exit(1 if fails else 0)

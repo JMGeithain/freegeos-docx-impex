@@ -290,24 +290,31 @@ ASM_FIXED               segment
 ; Rueckgabe 0 = Handler gesetzt, Import laeuft weiter.
 ; Kommt der Ruecksprung, sieht der Aufrufer -1 und raeumt
 ; auf (DecodeJpeg in imptproc.goc). Schlaegt die Speicher-
-; anforderung fehl (BX = 0), wird 0 als Handle zurueckgegeben
-; und trotzdem 0 gemeldet; der Aufrufer prueft das Handle
-; beim Aufraeumen.
+; anforderung fehl (BX = 0), wird der Fehlschlag ehrlich
+; mit Rueckgabe 1 und Null-Handle gemeldet, damit
+; DecodeJpeg das JPEG-Bild ueberspringen kann, statt mit
+; einem leeren Fehlerkontext weiterzulaufen (ein spaeterer
+; ijgjpeg-Fehler wuerde sonst ins Leere springen).
 ; WARNUNG: Diese Routine muss in einem festen Segment liegen!
 ; RCI wuerde sonst den Ruecksprung-Algorithmus zerstoeren
 ; (Original: JPEG-Translator, mainManager.asm).
 ; Rueckgabe 0 = Handler gesetzt, Import laeuft weiter;
 ; bei einem ijgjpeg-Fehler springt jmp_to_error_handler hierher
-; zurueck und der Aufrufer sieht Rueckgabewert -1.
+; zurueck und der Aufrufer sieht Rueckgabewert -1;
+; Rueckgabe 1 = Speichermangel, kein Kontext gesetzt.
 
 _set_error_handler	proc far	errorContextP:fptr.word
 		uses	es, di
 		.enter
+; Kontextblock anfordern. tst bx / jz returnErr: Bei BX = 0
+; (kein Speicher) wird das Fuellen uebersprungen und der
+; Fehlschlag ehrlich gemeldet (Rueckgabe 1, Null-Handle),
+; damit DecodeJpeg das Bild ueberspringen kann.
 		mov	ax, size ErrorHandlerContext
 		mov	cx, ALLOC_DYNAMIC_LOCK
 		call	MemAlloc
 		tst	bx
-		jz	returnMem
+		jz	returnErr
 		mov	cx, es		; original ES
 		mov	es, ax
 		clr	ax
@@ -328,11 +335,25 @@ _set_error_handler	proc far	errorContextP:fptr.word
 		mov	ax, ss:[TPD_stackBot]
 		mov	es:[EHC_stackBot], ax
 		call	MemUnlock
-returnMem:
+; Handle an den Aufrufer zurueckschreiben: errorContextP ist
+; ein Far-Zeiger auf die Variable in DecodeJpeg, in die das
+; Kontext-Handle gehoert. AX = 0 ist der Erfolgscode.
 		mov	es, errorContextP.segment
 		mov	di, errorContextP.offset
 		mov	es:[di], bx
 		mov	ax, 0		; error handler set
+		.leave
+		ret
+; Fehlerausgang bei Speichermangel: Null-Handle zurueck-
+; schreiben (BX ist hier 0) und mit AX = 1 den Fehlschlag
+; melden. Ohne diese Meldung wuerde DecodeJpeg mit einem
+; leeren Kontext weiterlaufen und ein JPEG-Fehler spaeter
+; ins Leere springen.
+returnErr:
+		mov	es, errorContextP.segment
+		mov	di, errorContextP.offset
+		mov	es:[di], bx
+		mov	ax, 1		; kein Speicher, kein Kontext
 		.leave
 		ret
 _set_error_handler	endp

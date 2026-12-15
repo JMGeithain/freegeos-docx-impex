@@ -232,10 +232,10 @@ Transfer-Header-Baum verlinkt; behoben durch
 
 ### Library
 
-`docx.lib` 15.510 Byte, SHA256
-`da769dc8b443c7e71a1ede51107bdf5306f3f4552c5921c4aa4f7ef6a3d87e03`;
-`docxec.lib` 22.902 Byte, SHA256
-`afc9381252f24786cb66bcec01d6107b3126181e21a0172f06375f328ca2e7c1`.
+`docx.lib` 15.526 Byte, SHA256
+`e8f852656866ced5c5ea2b9d51c8b21f6336371faf5a42de3cc19359354941e3`;
+`docxec.lib` 22.918 Byte, SHA256
+`53cb9ad08ee4776c86b6c8ce3cab786324ce35b9a7dd784da6e79eac66cf7dc8`.
 Installation als `SYSTEM\IMPEX\DOCX.GEO`; Voraussetzungen in
 `SYSTEM`: MINIZIP, PNGLIB, IJGJPEG, EXTGRAPH, COLOR.
 
@@ -257,3 +257,41 @@ Installation als `SYSTEM\IMPEX\DOCX.GEO`; Voraussetzungen in
   Zählformate fallen auf Dezimal zurück.
 - Kein echtes Microsoft-Word-Dokument getestet (synthetische +
   LibreOffice-Dateien); Token-ID 16481 vor Upstream bestätigen.
+
+## Nachtrag 15.12.2026: JPEG-Alt-Fehler behoben
+
+Derselbe Alt-Fehler wie im ODT-Import steckte noch hier:
+Schlug `MemAlloc` in `_set_error_handler` (`manager.asm`)
+fehl, wurde Erfolg (Rückgabe 0) mit Null-Handle gemeldet;
+`DecodeJpeg` konnte den Fehlschlag nicht erkennen und lief
+mit leerem Fehlerkontext weiter – ein späterer ijgjpeg-Fehler
+wäre ins Leere gesprungen. Jetzt meldet der Fehlerausgang
+`returnErr` ehrlich Rückgabe 1 mit Null-Handle; `DecodeJpeg`
+(`imptproc.goc`) landet damit im selben Aufräumzweig wie beim
+ijgjpeg-Rücksprung (-1) und überspringt das JPEG-Bild, der
+Text bleibt. Kommentare in beiden Dateien mitgezogen.
+
+Span-Stapel-Überlauf (ODT-Scanner) kommt hier sinngemäß nicht
+vor: Der DOCX-Scanner hat keinen Span-Stapel, Runs (`w:r`)
+sind flach mit eigener Formatierung je Lauf; die Tiefen
+(`prDepth`, `fallbackDepth`, `delDepth`, `tableDepth`) sind
+unbegrenzte Zähler mit Klemmung bei 0. Regressionstest t12
+prüft 12-fach verschachteltes `mc:Fallback`/`w:del` mit
+anschließendem normalem fetten Lauf.
+
+- Host-Tests: **36/36 grün** (neu t12 Verschachtelung, t13
+  Quelltext-Wächter für den ASM-Fehlerausgang; gegen den alten
+  Stand schlägt t13 fehl).
+- Library neu gebaut, EXIT=0: `docx.lib` 15.526 Byte, SHA256
+  `e8f852656866ced5c5ea2b9d51c8b21f6336371faf5a42de3cc19359354941e3`;
+  `docxec.lib` 22.918 Byte, SHA256
+  `53cb9ad08ee4776c86b6c8ce3cab786324ce35b9a7dd784da6e79eac66cf7dc8`.
+- GeoWrite-Test (eigene ENSEMBLE-Kopie, DOSBox/Basebox-
+  Konfiguration, neue `DOCX.GEO` in `SYSTEM\IMPEX`):
+  LibreOffice-Datei `tests/t11-lo.docx` als `TEST11.DOC` mit
+  Format „Microsoft Word (DOCX als .DOC)“ importiert – PNG-
+  und JPEG-Bild sichtbar, Tabelle spaltig mit fetter
+  Kopfzeile, Aufzählung und Nummerierung korrekt, Umlaute
+  sauber (`shots/82-t11-doc-fix.png`,
+  `shots/83-t11-lists-fix.png`, selbst angesehen).
+- Auf Johannes' System ist dieser Stand noch nicht getestet.

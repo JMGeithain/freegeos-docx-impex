@@ -43,10 +43,10 @@ pmake MAKE=$ROOT_DIR/bin/pmake full lib
 ```
 
 Ergebnis 15.12.2026 (Bilder/Tabellen/Listen), EXIT=0:
-`docx.geo` 15.510 Byte (hier als `docx.lib`),
-SHA256 `da769dc8b443c7e71a1ede51107bdf5306f3f4552c5921c4aa4f7ef6a3d87e03`;
-`docxec.geo` 22.902 Byte (`docxec.lib`),
-SHA256 `afc9381252f24786cb66bcec01d6107b3126181e21a0172f06375f328ca2e7c1`.
+`docx.geo` 15.526 Byte (hier als `docx.lib`),
+SHA256 `e8f852656866ced5c5ea2b9d51c8b21f6336371faf5a42de3cc19359354941e3`;
+`docxec.geo` 22.918 Byte (`docxec.lib`),
+SHA256 `53cb9ad08ee4776c86b6c8ce3cab786324ce35b9a7dd784da6e79eac66cf7dc8`.
 Parallelbetrieb: pmake mit `flock /tmp/freegeos-build.lock -c '...'`
 serialisieren. Warnung `imptproc_TEXT is very large` (unkritisch).
 Hinweis: `qemu-i386` liegt nach Neustarts ggf. nicht mehr im
@@ -140,3 +140,16 @@ vorhanden), Testdateien nach `DOCUMENT`, per Basebox starten
   Punkt×8, `T_attr=0` linksbündig, `T_grayScreen=SDM_100`,
   `T_anchor='.'`); Breiten aus `tblGrid/gridCol` (Twips/20),
   Fallback `tcW dxa`, auf 468 pt Textbreite skaliert.
+
+## Nachtrag 15.12.2026: JPEG-Alt-Fehler behoben
+
+`_set_error_handler` (`manager.asm`) meldet bei fehlgeschlagener
+`MemAlloc`-Anforderung jetzt Rückgabe 1 mit Null-Handle
+(Fehlerausgang `returnErr`) statt Erfolg 0; `DecodeJpeg`
+überspringt das JPEG-Bild dann. Neu gebaut, EXIT=0:
+`docx.geo` 15.526 Byte (`docx.lib`), SHA256
+`e8f852656866ced5c5ea2b9d51c8b21f6336371faf5a42de3cc19359354941e3`;
+`docxec.geo` 22.918 Byte (`docxec.lib`), SHA256
+`53cb9ad08ee4776c86b6c8ce3cab786324ce35b9a7dd784da6e79eac66cf7dc8`.
+GeoWrite-Test mit `TEST11.DOC` bestanden (Screenshots
+`shots/82`–`83`), Host-Tests 36/36.

@@ -80,17 +80,23 @@ Apache 2.0 (wie FreeGEOS). MiniZip/zlib stehen unter der zlib-Lizenz.
 ## Stand 15.12.2026 (Bilder/Tabellen/Listen)
 
 Library mit Bildern, spaltigen Tabellen und numbering.xml-Listen
-neu gebaut (`docx.lib` 15.510 Byte, SHA256
-`da769dc8b443c7e71a1ede51107bdf5306f3f4552c5921c4aa4f7ef6a3d87e03`;
-EC-Fassung `docxec.lib` 22.902 Byte, SHA256
-`afc9381252f24786cb66bcec01d6107b3126181e21a0172f06375f328ca2e7c1`)
+neu gebaut (`docx.lib` 15.526 Byte, SHA256
+`e8f852656866ced5c5ea2b9d51c8b21f6336371faf5a42de3cc19359354941e3`;
+EC-Fassung `docxec.lib` 22.918 Byte, SHA256
+`53cb9ad08ee4776c86b6c8ce3cab786324ce35b9a7dd784da6e79eac66cf7dc8`)
 und per Basebox in GeoWrite getestet (eigene ENSEMBLE-Kopie):
 echtes, von LibreOffice neu geschriebenes DOCX
 (`tests/t11-lo.docx`) mit PNG- und JPEG-Bild (beide sichtbar,
 richtige Größe), 3×4-Tabelle spaltig mit fetter Kopfzeile,
 Aufzählungs- und nummerierter Liste, Umlauten – auch als
-`.DOC` (DOS-Endung). Host-Tests 31/31. Details: `BUILD.md`,
-`TESTBERICHT.md`, Screenshots `shots/78`–`81`. Kein Upload;
+`.DOC` (DOS-Endung). Host-Tests 36/36. Details: `BUILD.md`,
+`TESTBERICHT.md`, Screenshots `shots/78`–`83`. Nachtrag
+15.12.2026: JPEG-Alt-Fehler behoben – schlägt die Speicher-
+anforderung für den ijgjpeg-Fehlerkontext fehl, meldet
+`_set_error_handler` jetzt ehrlich Fehlschlag (Rückgabe 1,
+Null-Handle) und das JPEG-Bild wird übersprungen, statt mit
+leerem Fehlerkontext weiterzulaufen (wie im ODT-Import).
+Kein Upload;
 vor Upstream-PR an bluewaysw/pcgeos Token-ID 16481 endgültig
 als frei bestätigen.
 

@@ -638,11 +638,17 @@ VMBlockHandle DecodeJpeg(FileHandle fh, VMFileHandle vmf)
     if (!jpegInfile) return 0;
     cinfo.err = jpeg_std_error(&jerr);
 /* Erster Durchlauf: set_error_handler setzt den Handler und
- * liefert 0, der Import laeuft normal weiter. Springt
- * ijgjpeg bei einem Fehler hierher zurueck, ist der
- * Rueckgabewert -1 (wahr) und cinfo bereits zerstoert;
- * dann nur noch Kontext freigeben, Datei schliessen und 0
- * liefern - das Bild faellt weg, der Text bleibt.
+ * liefert 0, der Import laeuft normal weiter. Zwei Fehler-
+ * faelle liefern einen Wert ungleich 0 und landen im selben
+ * Aufraeumzweig: Rueckgabe 1 heisst Speichermangel beim
+ * Anfordern des Fehlerkontexts (manager.asm meldet das
+ * ehrlich mit Null-Handle; cinfo ist dann noch gar nicht
+ * angelegt und wird hier auch nicht angefasst), und
+ * Rueckgabewert -1 heisst, ijgjpeg ist bei einem Dekodier-
+ * fehler hierher zurueckgesprungen und cinfo ist bereits
+ * zerstoert. In beiden Faellen nur noch Kontext freigeben
+ * (falls vorhanden), Datei schliessen und 0 liefern - das
+ * Bild wird uebersprungen, der Text bleibt.
  */
     if (set_error_handler(&errorContext)) {
         /* ijgjpeg-Fehler: cinfo ist schon zerstoert (JERROR.c) */
