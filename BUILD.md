@@ -1,6 +1,6 @@
 # Build-Anleitung DOCX-Impex-Translator
 
-Stand: 15.12.2026 – Library gebaut und in GeoWrite getestet.
+Stand: 15.12.2026 – Bilder/Tabellen/Listen gebaut und in GeoWrite getestet.
 
 ## Werkzeugkette (hier verifiziert)
 
@@ -42,11 +42,13 @@ cd $ROOT_DIR/Installed/Library/Breadbox/Impex/DOCX
 pmake MAKE=$ROOT_DIR/bin/pmake full lib
 ```
 
-Ergebnis 15.12.2026 (Neubau mit pPr-Korrektur), EXIT=0:
-`docx.geo` 5.954 Byte (hier als `docx.lib`),
-SHA256 `f122fb06dc980b39cee5cb55839388a2d97a9959deec9277d5360c44d764dbbf`;
-`docxec.geo` 8.554 Byte (`docxec.lib`),
-SHA256 `0a3658091b634bde71c76536cbb7e9845ec2e9b898e6e086c320a87d91f571f8`.
+Ergebnis 15.12.2026 (Bilder/Tabellen/Listen), EXIT=0:
+`docx.geo` 15.510 Byte (hier als `docx.lib`),
+SHA256 `da769dc8b443c7e71a1ede51107bdf5306f3f4552c5921c4aa4f7ef6a3d87e03`;
+`docxec.geo` 22.902 Byte (`docxec.lib`),
+SHA256 `afc9381252f24786cb66bcec01d6107b3126181e21a0172f06375f328ca2e7c1`.
+Parallelbetrieb: pmake mit `flock /tmp/freegeos-build.lock -c '...'`
+serialisieren. Warnung `imptproc_TEXT is very large` (unkritisch).
 Hinweis: `qemu-i386` liegt nach Neustarts ggf. nicht mehr im
 System; statische Fassung unter
 `~/workspace/freegeos-build/wrappers/qemu-i386` in den PATH
@@ -94,3 +96,47 @@ vorhanden), Testdateien nach `DOCUMENT`, per Basebox starten
   z. B. Ü=0x86, ß=0xA7, ä=0x8A, ö=0x9A, ü=0x9F.
 - Token-ID 16481 (`TLTX`) tauchte in den gescannten `.gp`-Dateien
   unter `Library`/`Appl` nicht auf; vor Upstream endgültig klären.
+
+## Bilder/Tabellen/Listen (15.12.2026)
+
+- `docx.gp` zusätzlich: `library extgraph/color/pnglib/ijgjpeg`
+  und festes Segment `ASM_FIXED`. Zielinstallation braucht in
+  `SYSTEM`: MINIZIP, PNGLIB, IJGJPEG, EXTGRAPH, COLOR (in der
+  gebauten ENSEMBLE-Kopie alle vorhanden).
+- Zwei-Pass-Import: `word/_rels/document.xml.rels`, optional
+  `word/numbering.xml`, Vorscan `document.xml` nur Bildereignisse
+  (max. 32), Bilder per MiniZip in Temp-Datei extrahieren und
+  dekodieren (PNG: `pngImportConvertFile`, Alpha-Schwelle 128
+  auf Weiß; JPEG: ijgjpeg wie JPEG-Translator, große Bilder
+  1/2–1/8 verkleinert dekodiert), dann Hauptlauf.
+- JPEG-Fehlerbehandlung: `set_error_handler` liegt nicht in
+  ijgjpeg, sondern im JPEG-Translator (`Main/mainManager.asm`);
+  hier in `manager.asm` (Segment `ASM_FIXED`) übernommen,
+  `FloatInit/FloatExit` um `ImportProcedure`. Ohne das führt ein
+  defektes JPEG zu `FatalError(-1)`.
+- Grafik-Einbettung: Clipboard-Objekt mit `VTSF_GRAPHICS`,
+  GString (`GrCreateGString GST_VMEM`) mit optionaler Skalierung
+  und `GrDrawHugeBitmap`, `MSG_VIS_TEXT_REPLACE_WITH_GRAPHIC`
+  (leerer Bereich = Einfügen, Grafik zählt 1 Zeichen).
+  Bitmap-Maße über `GrGetHugeBitmapSize` holen – nicht
+  `HugeArrayLockDir` als `CBitmap*` lesen (davor liegt der
+  HugeArray-/EditableBitmap-Kopf, gibt Müllwerte).
+- **Wichtigste Falle:** `TextFinishWithClipboardObject`
+  referenziert die Objektblöcke nur direkt im Transfer-Header.
+  Die GString-Ketten der Grafiken stehen nicht im Header-Baum,
+  werden beim Kopieren des Transfers ins GeoWrite-Dokument
+  (`VMCopyVMChain`) nicht mitkopiert und von
+  `TT_RelocateGraphics` mit der leeren Fix-up-Tabelle hinter dem
+  Header auf 0 gesetzt → reservierte, aber leere Bildflächen.
+  `MSG_VIS_TEXT_CREATE_TRANSFER_FORMAT` verlinkt die Ketten in
+  `CopyTransferElement` (taRunTrans.asm) in den Header-Baum;
+  `LinkGraphicsIntoTransfer` in `imptproc.goc` macht dasselbe
+  nachträglich: je Grafik-Element (Array-Reihenfolge, freie
+  überspringen) `VMCT_count` erhöhen, Kette an
+  `VMCT_offset+(count-1)*4` schreiben, Header ggf. per
+  `MemReAlloc` vergrößern.
+- Tabellen: Tabstopps in `VisTextMaxParaAttr`
+  (`VTPA_numberOfTabs` + `Tab`-Array dahinter, `T_position` in
+  Punkt×8, `T_attr=0` linksbündig, `T_grayScreen=SDM_100`,
+  `T_anchor='.'`); Breiten aus `tblGrid/gridCol` (Twips/20),
+  Fallback `tcW dxa`, auf 468 pt Textbreite skaliert.

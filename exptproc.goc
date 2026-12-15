@@ -1,7 +1,21 @@
 /* DOCX-Export: im MVP nicht unterstuetzt, sauber melden. */
+/* Leseanleitung: Diese Datei ist der Export-Teil des
+ * Translators und bewusst leer. Der DOCX-Translator kann nur
+ * importieren (InfoResource in manager.asm meldet nur
+ * Import); ExportProcedure wird ueber TransExport trotzdem
+ * aufgerufen, falls Impex es versucht, und meldet dann
+ * sauber TE_EXPORT_ERROR statt abzustuerzen. Der Import
+ * steht in imptproc.goc, der Scanner in docxscan.c.
+ */
 @include <stdapp.goh>
 @include <impex.goh>
 
+/* Zweck: Export-Anfrage ablehnen. Der ExportFrame wird
+ * nicht gelesen ((void)eeb unterdrueckt nur die Warnung
+ * ueber den unbenutzten Parameter). Rueckgabe TE_EXPORT_ERROR
+ * sagt Impex: Export nicht unterstuetzt, kein Transfer
+ * erzeugt.
+ */
 dword _pascal _export ExportProcedure(ExportFrame *eeb)
 {
     (void)eeb;

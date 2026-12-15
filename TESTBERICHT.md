@@ -185,3 +185,75 @@ darf nicht gebaut oder getestet werden. Host-Tests bleiben
   Absturz (`shots/51-alt-doc.png`).
 - ODT hat das Problem nicht: Endung `.odt` ist 3-stellig und
   passt in 8.3.
+
+## Bilder, Tabellen, Listen – 15.12.2026
+
+Johannes hat den bisherigen Import auf seinem System bestätigt
+(Umlaute/Überschriften sauber, Listen ungetestet) und „weiter mit
+den Bildern und Tabellen“ beauftragt. Kein GitHub-Upload.
+
+### Host-Tests
+
+`tests/run_tests.py`: **31 Prüfungen, alle grün** (`FEHLER: 0`),
+inkl. bisheriger Tests (Überschriften, Umlaute, 3.000 Absätze,
+ODT-Ablehnung, defekte ZIPs, echtes LibreOffice-DOCX t7).
+Neu: t8 numbering.xml (Bullet-Ebenen, Decimal mit
+startOverride=3, Lower Letter, Neustart tieferer Ebene),
+t9 Tabelle (3 Spalten, Kopfzeile fett, Tabstopps 144/288 pt,
+Umlaut, Mehrfach-Absatz in Zelle, leere Zelle, gridSpan mit
+Doppeltab), t10 Bilder (rels, Inline 200×100 pt, verankert
+300×150 pt, mc:Fallback ohne Dublette), t11 echtes
+LibreOffice-DOCX mit PNG+JPEG, 3×4-Tabelle, Listen.
+
+### GeoWrite/Basebox (eigene ENSEMBLE-Kopie)
+
+Testdatei `tests/t11-lo.docx` (mit python-docx gebaut, von
+LibreOffice als DOCX neu geschrieben): Überschrift mit Umlauten,
+PNG-Bild, Zwischenabsatz, JPEG-Bild, Tabelle 3×4 mit Kopfzeile
+Name/Ort/Zahl und Umlaut-Zeilen, Aufzählung mit Unterpunkt,
+nummerierte Liste mit Unter-Nummer.
+
+- `shots/78-t11-images.png`: PNG und JPEG sichtbar und
+  vernünftig groß (230×138 pt), Überschrift/Umlaute korrekt,
+  Tabelle spaltig.
+- `shots/79-t11-lists.png`: Tabelle (Kopfzeile fett), Bullets,
+  nummerierte Liste 1./2./1. (Unter-Nummer)/3., Schlussabsatz.
+  Hinweis: LibreOffice schrieb Unterpunkt/Unter-Nummer in dieser
+  Datei als Ebene 0; Nummerierung startet trotzdem korrekt neu.
+- `shots/80-select-doc.png`, `shots/81-t11-doc.png`: dieselbe
+  Datei als `TEST11.DOC` (DOS-Endung) importiert, Bilder und
+  Tabelle ebenfalls korrekt.
+
+Zwischenstand/Falle: Bilder waren zunächst nur leere Flächen
+(`VTG_vmChain=0` im gespeicherten Dokument), weil
+`TextFinishWithClipboardObject` die Grafik-Ketten nicht in den
+Transfer-Header-Baum verlinkt; behoben durch
+`LinkGraphicsIntoTransfer` (Details in BUILD.md).
+
+### Library
+
+`docx.lib` 15.510 Byte, SHA256
+`da769dc8b443c7e71a1ede51107bdf5306f3f4552c5921c4aa4f7ef6a3d87e03`;
+`docxec.lib` 22.902 Byte, SHA256
+`afc9381252f24786cb66bcec01d6107b3126181e21a0172f06375f328ca2e7c1`.
+Installation als `SYSTEM\IMPEX\DOCX.GEO`; Voraussetzungen in
+`SYSTEM`: MINIZIP, PNGLIB, IJGJPEG, EXTGRAPH, COLOR.
+
+### Ehrliche Grenzen
+
+- Max. 32 Bilder, max. 48 Beziehungen; weitere werden übersprungen.
+- Nur PNG/JPEG; EMF/WMF/GIF/BMP/TIFF und externe/verlinkte
+  Bilder werden still übersprungen.
+- Verankerte/floatende Bilder werden inline eingefügt.
+- Bildgröße max. 468×600 pt, proportional skaliert; große
+  JPEGs werden verkleinert dekodiert; PNG-Grenzen von pnglib
+  (sehr breite Bilder/Scanline) gelten.
+- Verschachtelte Tabellen als Text in die Zelle gefaltet;
+  mehrere Zellabsätze mit Leerzeichen verbunden; Tabellen ohne
+  `tblGrid`/`tcW` ggf. ohne echte Tabstopps; Kopfzeilen-Heuristik
+  `tblHeader` oder erste Zeile mit `trPr` (kann bei Tabellen ohne
+  echte Kopfzeile die erste Zeile fett machen).
+- Listen ohne `numbering.xml` als Aufzählung; unbekannte
+  Zählformate fallen auf Dezimal zurück.
+- Kein echtes Microsoft-Word-Dokument getestet (synthetische +
+  LibreOffice-Dateien); Token-ID 16481 vor Upstream bestätigen.

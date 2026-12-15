@@ -18,8 +18,14 @@ sauber abgelehnt.
 - Absätze mit Ausrichtung (links/zentriert/rechts/Blocksatz)
 - Fett, kursiv, unterstrichen, Schriftgröße
 - Überschriften (Formatvorlagen Heading1–6) grob als größere Fettschrift
-- Listen als Einzug mit Aufzählungszeichen (ohne numbering.xml-Feintuning)
-- Tabellen vereinfacht: Zellen als eigene Absätze
+- Listen mit `numbering.xml`: Aufzählung (Ebenen-Zeichen) und
+  Nummerierung (dezimal, Buchstaben, römisch, Startwerte,
+  Neustart tieferer Ebenen); ohne numbering.xml Aufzählung
+- Tabellen spaltig: Zeile = Absatz, Zellen per Tab getrennt,
+  Tabstopps aus `tblGrid`/`tcW` auf Textbreite skaliert,
+  Kopfzeile fett, Zellenformatierung bleibt erhalten
+- Bilder (PNG/JPEG) inline an ihrer Textstelle, Größe aus
+  `wp:extent`, auf Seitenbreite begrenzt (max. 32 Bilder)
 - Umlaute, ß und westeuropäische Zeichen; Nicht-Darstellbares wird „?“
   oder sinnvoller Ersatz („ “ → ", – → -)
 - Große Dokumente stromweise (document.xml wird nie komplett geladen)
@@ -27,8 +33,11 @@ sauber abgelehnt.
   (ODT und andere ZIPs werden abgelehnt)
 - Nur Import; Export meldet sauber „nicht unterstützt“
 
-Nicht im MVP: Bilder, Formatvorlagen aus styles.xml, echte
-Nummerierung, Fußnoten, Hyperlinks, Kopf-/Fußzeilen.
+Nicht enthalten: Formatvorlagen aus styles.xml, Fußnoten,
+Hyperlinks, Kopf-/Fußzeilen. Verankerte/floatende Bilder werden
+inline eingefügt; EMF/WMF/GIF/BMP/TIFF und externe Bilder werden
+übersprungen; verschachtelte Tabellen werden als Text in die
+Zelle gefaltet, mehrere Zellabsätze mit Leerzeichen verbunden.
 
 ## Aufbau
 
@@ -52,9 +61,12 @@ ZIP-Lesen über die vorhandene MiniZip/zlib
    `Library/Breadbox/Impex/DOCX/`
 2. Mit den FreeGEOS-Werkzeugen bauen (GOC/Glue/pmake), wie die
    Nachbar-Translatoren (RTF, PNG, JPEG).
-3. Ergebnis `docx.lib` nach `SYSTEM\IMPEX` der Zielinstallation kopieren.
-   MiniZip/zlib müssen dort vorhanden sein (werden mit FreeGEOS
-   ausgeliefert, GeoZip nutzt sie).
+3. Ergebnis `docx.lib` als `SYSTEM\IMPEX\DOCX.GEO` in die
+   Zielinstallation kopieren. Voraussetzungen in `SYSTEM`:
+   `MINIZIP.GEO` (zlib), `PNGLIB.GEO`, `IJGJPEG.GEO`,
+   `EXTGRAPH.GEO`, `COLOR.GEO` – in der hier gebauten
+   FreeGEOS-Zielumgebung alle vorhanden; bei älteren/minimalen
+   Installationen ggf. nachrüsten, sonst lädt der Translator nicht.
 4. GeoWrite starten, Datei > Importieren, `.docx` wählen.
 
 Vor dem ersten Build prüfen (siehe TESTBERICHT.md):
@@ -65,21 +77,23 @@ gegen die Header in `Library/Breadbox/MiniZip` abgleichen.
 
 Apache 2.0 (wie FreeGEOS). MiniZip/zlib stehen unter der zlib-Lizenz.
 
-## Stand 15.12.2026
+## Stand 15.12.2026 (Bilder/Tabellen/Listen)
 
-Library mit LibreOffice-Korrektur (pPr-Tabstopps) neu gebaut
-(`docx.lib` 5.954 Byte, SHA256
-`f122fb06dc980b39cee5cb55839388a2d97a9959deec9277d5360c44d764dbbf`;
-EC-Fassung `docxec.lib` 8.554 Byte, SHA256
-`0a3658091b634bde71c76536cbb7e9845ec2e9b898e6e086c320a87d91f571f8`)
-und in einer frisch gebauten FreeGEOS-Zielumgebung per Basebox
-in GeoWrite getestet: echtes LibreOffice-DOCX (Überschriften,
-Fett/Kursiv/Unterstrichen, Umlaute/ß, Listen ohne führende Tabs,
-Tabelle, zentriert/rechtsbündig, Linktext) sowie großes Dokument
-mit 3.000 Absätzen (53 Seiten, bis zum Ende geprüft);
-ODT wird sauber abgelehnt. Host-Tests 16/16. Details: `BUILD.md`, `TESTBERICHT.md`,
-Screenshots in `shots/`. Installation: `docx.lib` als
-`SYSTEM\IMPEX\DOCX.GEO` ablegen (MiniZip/zlib müssen vorhanden
-sein, in FreeGEOS Standard). Upload in eigenes Repository von Johannes freigegeben;
-vor Upstream-PR an bluewaysw/pcgeos Token-ID 16481
-endgültig als frei bestätigen.
+Library mit Bildern, spaltigen Tabellen und numbering.xml-Listen
+neu gebaut (`docx.lib` 15.510 Byte, SHA256
+`da769dc8b443c7e71a1ede51107bdf5306f3f4552c5921c4aa4f7ef6a3d87e03`;
+EC-Fassung `docxec.lib` 22.902 Byte, SHA256
+`afc9381252f24786cb66bcec01d6107b3126181e21a0172f06375f328ca2e7c1`)
+und per Basebox in GeoWrite getestet (eigene ENSEMBLE-Kopie):
+echtes, von LibreOffice neu geschriebenes DOCX
+(`tests/t11-lo.docx`) mit PNG- und JPEG-Bild (beide sichtbar,
+richtige Größe), 3×4-Tabelle spaltig mit fetter Kopfzeile,
+Aufzählungs- und nummerierter Liste, Umlauten – auch als
+`.DOC` (DOS-Endung). Host-Tests 31/31. Details: `BUILD.md`,
+`TESTBERICHT.md`, Screenshots `shots/78`–`81`. Kein Upload;
+vor Upstream-PR an bluewaysw/pcgeos Token-ID 16481 endgültig
+als frei bestätigen.
+
+Alle Quelldateien sind ausführlich auf Deutsch kommentiert: Jede
+größere Datei beginnt mit einer Leseanleitung, und die einzelnen
+Programmierschritte sind verständlich erklärt.

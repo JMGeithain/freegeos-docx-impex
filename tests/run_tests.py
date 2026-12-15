@@ -4,13 +4,19 @@ import subprocess, sys, zipfile, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 BIN = os.path.join(HERE, "hosttest")
 
-def docx(path, body):
+def docx(path, body, extra=None):
     xml = ('<?xml version="1.0" encoding="UTF-8"?>'
-           '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+           '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+           ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+           ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+           ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
+           ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
            f'<w:body>{body}</w:body></w:document>')
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", "<Types/>")
         z.writestr("word/document.xml", xml)
+        for name, data in (extra or {}).items():
+            z.writestr(name, data)
 
 def run(path):
     r = subprocess.run([BIN, path], capture_output=True, text=True)
@@ -82,8 +88,96 @@ p = os.path.join(HERE, "t7-lo.docx")
 rc, out = run(p)
 check("t7 libreoffice rc", rc == 0, out)
 check("t7 ueberschrift+umlaute", "head=1" in out and "Gr<9F><A7>e aus Geithain" in out, out)
-check("t7 liste ohne pPr-tabs", "Erster Punkt mit <9F>" in out and "[<09>]" not in out, out)
+check("t7 liste ohne pPr-tabs", "Erster Punkt mit <9F>" in out and "[<09>Erster" not in out, out)
+check("t7 listenarten", "prefix=[<A5> ]" in out and "prefix=[1. ]" in out and "prefix=[2. ]" in out, out)
+check("t7 tabelle spaltig", "tbl=1 bold=1 tabs=1" in out, out)
 check("t7 tabelle+link", "Spalte A" in out and "Link zu GitHub" in out, out)
+
+# 8: numbering.xml - Aufzaehlung, Nummerierung, Ebenen, Neustart tief
+numbering = ('<?xml version="1.0"?><w:numbering xmlns:w="urn:x">'
+  '<w:abstractNum w:abstractNumId="0">'
+  '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/></w:lvl>'
+  '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
+  '<w:abstractNum w:abstractNumId="1">'
+  '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/></w:lvl>'
+  '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/></w:lvl></w:abstractNum>'
+  '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
+  '<w:num w:numId="2"><w:abstractNumId w:val="1"/>'
+  '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="3"/></w:lvlOverride></w:num>'
+  '</w:numbering>')
+def lp(num, lvl, text):
+    return (f'<w:p><w:pPr><w:numPr><w:ilvl w:val="{lvl}"/>'
+            f'<w:numId w:val="{num}"/></w:numPr></w:pPr>'
+            f'<w:r><w:t>{text}</w:t></w:r></w:p>')
+p = os.path.join(HERE, "t8.docx")
+docx(p, lp(1,0,"Punkt A") + lp(1,1,"Unter A") + lp(1,0,"Punkt B") +
+        lp(2,0,"Nummer") + lp(2,1,"Buchstabe") + lp(2,1,"Buchstabe2") +
+        lp(2,0,"Nummer2") + lp(2,1,"Buchstabe neu"),
+     {"word/numbering.xml": numbering})
+rc, out = run(p)
+check("t8 bullet", out.count("prefix=[<A5> ]") == 2 and "prefix=[<E1> ]" in out, out)
+check("t8 nummer startOverride", "prefix=[3. ]" in out and "prefix=[4. ]" in out, out)
+check("t8 buchstaben+neustart", "prefix=[a. ]" in out and "prefix=[b. ]" in out
+      and out.count("prefix=[a. ]") == 2, out)
+
+# 9: Tabelle 3 Spalten, Kopfzeile, leere Zelle, Mehrfach-Absatz, gridSpan
+p = os.path.join(HERE, "t9.docx")
+docx(p, '<w:tbl><w:tblGrid><w:gridCol w:w="2880"/><w:gridCol w:w="2880"/>'
+        '<w:gridCol w:w="2880"/></w:tblGrid>'
+        '<w:tr><w:trPr><w:tblHeader/></w:trPr>'
+        '<w:tc><w:p><w:r><w:t>Name</w:t></w:r></w:p></w:tc>'
+        '<w:tc><w:p><w:r><w:t>Ort</w:t></w:r></w:p></w:tc>'
+        '<w:tc><w:p><w:r><w:t>Zahl</w:t></w:r></w:p></w:tc></w:tr>'
+        '<w:tr><w:tc><w:p><w:r><w:t>Änne</w:t></w:r></w:p>'
+        '<w:p><w:r><w:rPr><w:i/></w:rPr><w:t>zweite Zeile</w:t></w:r></w:p></w:tc>'
+        '<w:tc><w:p/></w:tc>'
+        '<w:tc><w:p><w:r><w:t>42</w:t></w:r></w:p></w:tc></w:tr>'
+        '<w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>'
+        '<w:p><w:r><w:t>Breit</w:t></w:r></w:p></w:tc>'
+        '<w:tc><w:p><w:r><w:t>Ende</w:t></w:r></w:p></w:tc></w:tr></w:tbl>')
+rc, out = run(p)
+check("t9 kopfzeile tabs", "tbl=1 bold=1 tabs=2 tab0=144 tab1=288" in out, out)
+check("t9 zeile tabs+umlaut", "tbl=1 bold=0 tabs=2" in out and "<80>nne" in out, out)
+check("t9 zellabsaetze leerzeichen", "[ ]" in out and "zweite Zeile" in out, out)
+check("t9 leere zelle tab", out.count("[<09>]") >= 4, out)
+check("t9 gridspan doppeltab", "[<09><09>]" in out and "Ende" in out, out)
+
+# 10: Bilder (inline + verankert), rels, Fallback-Dublette
+rels = ('<?xml version="1.0"?><Relationships xmlns="urn:x">'
+        '<Relationship Id="rId5" Type="urn:image" Target="media/image1.png"/>'
+        '<Relationship Id="rId6" Type="urn:image" Target="media/image2.jpg"/>'
+        '</Relationships>')
+def pic(rid, cx, cy, anchor=False):
+    tag = "anchor" if anchor else "inline"
+    return (f'<w:r><w:drawing><wp:{tag}><wp:extent cx="{cx}" cy="{cy}"/>'
+            f'<a:graphic><a:graphicData><pic:pic xmlns:pic="urn:p">'
+            f'<pic:blipFill><a:blip r:embed="{rid}"/></pic:blipFill>'
+            f'</pic:pic></a:graphicData></a:graphic></wp:{tag}>'
+            f'</w:drawing></w:r>')
+p = os.path.join(HERE, "t10.docx")
+docx(p, '<w:p><w:r><w:t>Vorher </w:t></w:r>' + pic("rId5", 12700*200, 12700*100) +
+        '<w:r><w:t> nachher</w:t></w:r></w:p>'
+        '<w:p>' + pic("rId6", 12700*300, 12700*150, anchor=True) + '</w:p>'
+        '<w:p><mc:AlternateContent><mc:Choice>' + pic("rId5", 12700*50, 12700*50) +
+        '</mc:Choice><mc:Fallback>' + pic("rId5", 12700*50, 12700*50) +
+        '</mc:Fallback></mc:AlternateContent></w:p>',
+     {"word/_rels/document.xml.rels": rels})
+rc, out = run(p)
+check("t10 rels", "REL id=rId5 target=media/image1.png" in out, out)
+check("t10 bild inline", out.count("IMAGE rid=rId5 w=200 h=100") == 2, out)
+check("t10 bild verankert", "IMAGE rid=rId6 w=300 h=150" in out, out)
+check("t10 fallback keine dublette", out.count("IMAGE rid=rId5 w=50 h=50") == 2, out)
+
+
+# 11: echtes LibreOffice-DOCX mit PNG+JPEG, 3x4-Tabelle, Listen
+p = os.path.join(HERE, "t11-lo.docx")
+rc, out = run(p)
+check("t11 rc+bilder", rc == 0 and out.count("IMAGE rid=rId2 w=230 h=138") == 2
+      and out.count("IMAGE rid=rId3 w=230 h=138") == 2, out)
+check("t11 tabelle", out.count("tbl=1") == 4 and "bold=1 tabs=2 tab0=144 tab1=288" in out
+      and "Geithain" in out and "Dresden" in out, out)
+check("t11 listen", out.count("prefix=[<A5> ]") == 4 and "prefix=[3. ]" in out, out)
+
 
 print("FEHLER:", len(fails))
 sys.exit(1 if fails else 0)
