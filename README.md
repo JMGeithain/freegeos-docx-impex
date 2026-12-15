@@ -11,7 +11,7 @@ die Library gehört nach `SYSTEM\IMPEX`.
 - Fett, kursiv, unterstrichen, Schriftgröße
 - Überschriften (Formatvorlagen Heading1–6) grob als größere Fettschrift
 - Listen als Einzug mit Aufzählungszeichen (ohne numbering.xml-Feintuning)
-- Tabellen als Tab-getrennte Zeilen
+- Tabellen vereinfacht: Zellen als eigene Absätze
 - Umlaute, ß und westeuropäische Zeichen; Nicht-Darstellbares wird „?“
   oder sinnvoller Ersatz („ “ → ", – → -)
 - Große Dokumente stromweise (document.xml wird nie komplett geladen)
@@ -59,14 +59,19 @@ Apache 2.0 (wie FreeGEOS). MiniZip/zlib stehen unter der zlib-Lizenz.
 
 ## Stand 15.12.2026
 
-Library gebaut (`docx.lib` 5.874 Byte, SHA256
-`e0d012b1711939ac122214d2419fc5f184f909544abc758f258d650c09e8be73`;
-EC-Fassung `docxec.lib` 8.458 Byte) und in einer frisch gebauten
-FreeGEOS-Zielumgebung per Basebox in GeoWrite getestet:
-Überschrift, Fett/Kursiv/Unterstrichen, Umlaute/ß, Liste, Tabelle;
-ODT wird sauber abgelehnt. Details: `BUILD.md`, `TESTBERICHT.md`,
+Library mit LibreOffice-Korrektur (pPr-Tabstopps) neu gebaut
+(`docx.lib` 5.890 Byte, SHA256
+`145d85dee309a7fdf0a68a60f54e3090b380bfe2828fadf235a6ce3fbba8ba4c`;
+EC-Fassung `docxec.lib` 8.490 Byte, SHA256
+`3081ad83f4e4ebd01c002bc9be98e76428ae1fad654d1e49798c359acc2e3eaa`)
+und in einer frisch gebauten FreeGEOS-Zielumgebung per Basebox
+in GeoWrite getestet: echtes LibreOffice-DOCX (Überschriften,
+Fett/Kursiv/Unterstrichen, Umlaute/ß, Listen ohne führende Tabs,
+Tabelle, zentriert/rechtsbündig, Linktext) sowie großes Dokument
+mit 3.000 Absätzen (53 Seiten, bis zum Ende geprüft);
+ODT wird sauber abgelehnt. Host-Tests 16/16. Details: `BUILD.md`, `TESTBERICHT.md`,
 Screenshots in `shots/`. Installation: `docx.lib` als
 `SYSTEM\IMPEX\DOCX.GEO` ablegen (MiniZip/zlib müssen vorhanden
-sein, in FreeGEOS Standard). Kein Upload erfolgt – Entscheidung
-bei Johannes (eigenes Repo oder Upstream-PR an bluewaysw/pcgeos;
-vorher Token-ID 16481 endgültig als frei bestätigen).
+sein, in FreeGEOS Standard). Upload in eigenes Repository von Johannes freigegeben;
+vor Upstream-PR an bluewaysw/pcgeos Token-ID 16481
+endgültig als frei bestätigen.

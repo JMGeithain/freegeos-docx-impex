@@ -42,11 +42,16 @@ cd $ROOT_DIR/Installed/Library/Breadbox/Impex/DOCX
 pmake MAKE=$ROOT_DIR/bin/pmake full lib
 ```
 
-Ergebnis 15.12.2026, EXIT=0:
-`docx.geo` 5.874 Byte (hier als `docx.lib`),
-SHA256 `e0d012b1711939ac122214d2419fc5f184f909544abc758f258d650c09e8be73`;
-`docxec.geo` 8.458 Byte (`docxec.lib`),
-SHA256 `a5dc6f4ba8eca7eba23e6ee693aa97ed8d3828a73f9d02a9db7e8cbf99938885`.
+Ergebnis 15.12.2026 (Neubau mit pPr-Korrektur), EXIT=0:
+`docx.geo` 5.890 Byte (hier als `docx.lib`),
+SHA256 `145d85dee309a7fdf0a68a60f54e3090b380bfe2828fadf235a6ce3fbba8ba4c`;
+`docxec.geo` 8.490 Byte (`docxec.lib`),
+SHA256 `3081ad83f4e4ebd01c002bc9be98e76428ae1fad654d1e49798c359acc2e3eaa`.
+Hinweis: `qemu-i386` liegt nach Neustarts ggf. nicht mehr im
+System; statische Fassung unter
+`~/workspace/freegeos-build/wrappers/qemu-i386` in den PATH
+nehmen. Umgebungsvariablen nacheinander setzen (gleichzeitiges
+`export A=.. PATH=$A/..` expandiert mit alten Werten).
 Einzige Warnung: `manager.asm` Zeile 120 `infoTable defined but
 never used` (wie RTF-Vorlage, unkritisch).
 

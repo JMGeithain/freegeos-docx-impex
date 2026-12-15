@@ -114,3 +114,51 @@ darf nicht gebaut oder getestet werden. Host-Tests bleiben
   (Testdateien sind synthetisch, aber echte .docx/ZIP-Struktur),
   große Dokumente in GeoWrite, Bilder, numbering/styles-Feintuning,
   Export (bewusst nicht unterstützt), Token-ID endgültig frei.
+
+## Nachtrag 15.12.2026 (später): echtes LibreOffice-DOCX + großes Dokument
+
+- Mit LibreOffice ein echtes DOCX erzeugt (Überschriften, Fett/Kursiv/
+  Unterstrichen, Aufzählungs- und nummerierte Liste, Tabelle,
+  zentriert/rechtsbündig, Hyperlink, Umlaute/ß) und hostseitig durch
+  den Scanner gefahren: alles erkannt, Linktext kommt mit.
+- Dabei gefunden und in `docxscan.c` behoben: Tabstopp-Definitionen
+  `<w:tabs><w:tab .../></w:tabs>` in den Absatz-Eigenschaften
+  (`w:pPr`, schreiben Word/LibreOffice bei Listen) erzeugten echte
+  Tab-Zeichen vor dem Listentext. `tab`/`br`/`cr` werden jetzt in
+  `pPr` ignoriert. Regressionstest `tests/t7-lo.docx` (die
+  LibreOffice-Datei) in `tests/run_tests.py` aufgenommen:
+  Host-Tests jetzt 16/16 OK.
+- Großes Dokument hostseitig geprüft: 1.500 Absätze mit
+  Kapitelüberschriften (python-docx, Word-Vorlagenpaket), alle
+  1.516 Absätze vollständig gelesen, RC=0.
+- Offen: Library mit der pPr-Korrektur neu bauen (hier fehlt nach
+  einem Neustart `qemu-i386` für die 32-Bit-Werkzeuge; ein Befehl
+  laut BUILD.md, sobald qemu wieder da ist) und die LibreOffice-
+  Datei in GeoWrite importieren. Die vorliegende `docx.lib`/
+  `docxec.lib` enthalten die Korrektur noch nicht.
+- Weiter offen: echtes Microsoft-Word-Dokument, Bilder,
+  Token-ID endgültig bestätigen, Upload-Entscheidung (Johannes).
+
+## Nachtrag 15.12.2026 (Neubau + GeoWrite-Test der Korrektur)
+
+- `qemu-i386` statisch wieder beschafft (Wrapper unter
+  `~/workspace/freegeos-build/wrappers/`), Library mit der
+  pPr-Korrektur neu gebaut, EXIT=0: `docx.lib` 5.890 Byte,
+  SHA256 `145d85dee309a7fdf0a68a60f54e3090b380bfe2828fadf235a6ce3fbba8ba4c`;
+  `docxec.lib` 8.490 Byte,
+  SHA256 `3081ad83f4e4ebd01c002bc9be98e76428ae1fad654d1e49798c359acc2e3eaa`.
+  Host-Tests erneut 16/16 OK.
+- GeoWrite-Test per Basebox (NC-Zielumgebung, neue Library als
+  `SYSTEM\IMPEX\DOCX.GEO`): LibreOffice-Datei
+  `tests/t7-lo.docx` als `TEST7.DOCX` importiert
+  (`shots/44-t7.png`): Überschrift „Überschrift aus
+  LibreOffice – Grüße aus Geithain“, Fett/Kursiv/Unterstrichen,
+  Umlaute äöü ÄÖÜ ß, Aufzählungs- und nummerierte Liste ohne
+  führende Tab-Zeichen, Tabelle (Zellen als Absätze),
+  zentrierter und rechtsbündiger Absatz, Linktext vorhanden.
+- Großes Dokument `tests/t3.docx` (3.000 Absätze) in GeoWrite
+  importiert (`shots/47-t3.png`), per Strg+Ende bis „Absatz 2999“
+  auf Seite 53 geprüft (`shots/48-t3-end.png`), kein Absturz.
+- Damit ist der oben als offen notierte Neubau erledigt.
+  Weiter offen: echtes Microsoft-Word-Dokument, Bilder
+  (Stufe 3), Token-ID 16481 vor Upstream endgültig bestätigen.
