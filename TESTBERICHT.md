@@ -162,3 +162,26 @@ darf nicht gebaut oder getestet werden. Host-Tests bleiben
 - Damit ist der oben als offen notierte Neubau erledigt.
   Weiter offen: echtes Microsoft-Word-Dokument, Bilder
   (Stufe 3), Token-ID 16481 vor Upstream endgültig bestätigen.
+
+## Nachtrag 15.12.2026: DOS-Endung .DOC
+
+- Problem: Unter DOS (8.3) hat eine DOCX-Datei nur die Endung
+  `.DOC`, die Maske `*.docx` greift nicht.
+- Lösung: zweites Sub-Format in `manager.asm` (wie RTF-Vorlage
+  mit FAKE_DOC): „Microsoft Word (DOCX als .DOC)“, Maske
+  `*.doc`, nur Import. `GetFormat` entscheidet unverändert am
+  Inhalt (PK-Signatur + `word/document.xml`), echte alte
+  `.doc`-Dateien gehen weiter an den Word-Translator.
+- Neu gebaut, EXIT=0: `docx.lib` 5.954 Byte, SHA256
+  `f122fb06dc980b39cee5cb55839388a2d97a9959deec9277d5360c44d764dbbf`;
+  `docxec.lib` 8.554 Byte, SHA256
+  `0a3658091b634bde71c76536cbb7e9845ec2e9b898e6e086c320a87d91f571f8`.
+- GeoWrite-Test (Basebox/DOSBox, NC-Zielumgebung): Formatliste
+  zeigt „Microsoft Word (DOCX als .DOC)“ (`shots/49-doc-formats.png`),
+  Maske `*.DOC` listet TEST.DOC/ALT.DOC. TEST.DOC (echte
+  DOCX-Struktur) importiert (`shots/50-test-doc.png`):
+  Überschrift, Umlaute, Listen ohne führende Tabs, Tabelle.
+  ALT.DOC (kein ZIP) sauber abgelehnt, Error TR-04, kein
+  Absturz (`shots/51-alt-doc.png`).
+- ODT hat das Problem nicht: Endung `.odt` ist 3-stellig und
+  passt in 8.3.

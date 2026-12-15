@@ -5,6 +5,14 @@ und neuer) direkt in GeoWrite importiert: Datei > Importieren >
 „Microsoft Word (DOCX)“. GeoWrite selbst muss nicht geändert werden;
 die Library gehört nach `SYSTEM\IMPEX`.
 
+**DOS-Hinweis:** Unter DOS (8.3-Dateinamen) hat eine DOCX-Datei
+nur die Endung `.DOC`. Einfach als `NAME.DOC` kopieren und in
+GeoWrite das Format „Microsoft Word (DOCX als .DOC)“ wählen;
+der Import erkennt die Datei am Inhalt (ZIP mit
+`word/document.xml`). Echte alte `.doc`-Dateien (Word 97 und
+älter) gehören weiter zum Word-Translator und werden hier
+sauber abgelehnt.
+
 ## Umfang (MVP)
 
 - Absätze mit Ausrichtung (links/zentriert/rechts/Blocksatz)
@@ -60,10 +68,10 @@ Apache 2.0 (wie FreeGEOS). MiniZip/zlib stehen unter der zlib-Lizenz.
 ## Stand 15.12.2026
 
 Library mit LibreOffice-Korrektur (pPr-Tabstopps) neu gebaut
-(`docx.lib` 5.890 Byte, SHA256
-`145d85dee309a7fdf0a68a60f54e3090b380bfe2828fadf235a6ce3fbba8ba4c`;
-EC-Fassung `docxec.lib` 8.490 Byte, SHA256
-`3081ad83f4e4ebd01c002bc9be98e76428ae1fad654d1e49798c359acc2e3eaa`)
+(`docx.lib` 5.954 Byte, SHA256
+`f122fb06dc980b39cee5cb55839388a2d97a9959deec9277d5360c44d764dbbf`;
+EC-Fassung `docxec.lib` 8.554 Byte, SHA256
+`0a3658091b634bde71c76536cbb7e9845ec2e9b898e6e086c320a87d91f571f8`)
 und in einer frisch gebauten FreeGEOS-Zielumgebung per Basebox
 in GeoWrite getestet: echtes LibreOffice-DOCX (Überschriften,
 Fett/Kursiv/Unterstrichen, Umlaute/ß, Listen ohne führende Tabs,

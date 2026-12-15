@@ -29,7 +29,7 @@ INIT    segment resource
         assume cs:INIT
         db      "OK"
         dw      InfoResource
-        dw      1                       ; ein Sub-Format
+        dw      2                       ; zwei Sub-Formate (.docx und .doc unter DOS)
         dw      mask IDC_TEXT           ; Text-Translator
         db      "OK"
 
@@ -121,6 +121,10 @@ infoTable       dw      fmt_1_name,fmt_1_mask
                 D_OPTR  0
                 dw      0,0
                 dw      08000h          ; nur Import (RTF: 0C000h = beides)
+                dw      fmt_2_name,fmt_2_mask
+                D_OPTR  0
+                dw      0,0
+                dw      08000h          ; nur Import
                 dw      0               ; keine weiteren Formate
 
 fmt_1_name      chunk   char
@@ -130,5 +134,16 @@ fmt_1_name      endc
 fmt_1_mask      chunk   char
         char    "*.docx",0
 fmt_1_mask      endc
+
+; Unter DOS (8.3) hat eine DOCX-Datei nur die Endung .DOC.
+; GetFormat entscheidet am Inhalt (PK + word/document.xml),
+; echte alte .doc-Dateien gehen weiter an den Word-Translator.
+fmt_2_name      chunk   char
+        char    "Microsoft Word (DOCX als .DOC)",0
+fmt_2_name      endc
+
+fmt_2_mask      chunk   char
+        char    "*.doc",0
+fmt_2_mask      endc
 
 InfoResource    ends

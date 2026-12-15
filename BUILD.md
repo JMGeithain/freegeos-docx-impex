@@ -43,10 +43,10 @@ pmake MAKE=$ROOT_DIR/bin/pmake full lib
 ```
 
 Ergebnis 15.12.2026 (Neubau mit pPr-Korrektur), EXIT=0:
-`docx.geo` 5.890 Byte (hier als `docx.lib`),
-SHA256 `145d85dee309a7fdf0a68a60f54e3090b380bfe2828fadf235a6ce3fbba8ba4c`;
-`docxec.geo` 8.490 Byte (`docxec.lib`),
-SHA256 `3081ad83f4e4ebd01c002bc9be98e76428ae1fad654d1e49798c359acc2e3eaa`.
+`docx.geo` 5.954 Byte (hier als `docx.lib`),
+SHA256 `f122fb06dc980b39cee5cb55839388a2d97a9959deec9277d5360c44d764dbbf`;
+`docxec.geo` 8.554 Byte (`docxec.lib`),
+SHA256 `0a3658091b634bde71c76536cbb7e9845ec2e9b898e6e086c320a87d91f571f8`.
 Hinweis: `qemu-i386` liegt nach Neustarts ggf. nicht mehr im
 System; statische Fassung unter
 `~/workspace/freegeos-build/wrappers/qemu-i386` in den PATH
