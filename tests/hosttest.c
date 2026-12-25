@@ -90,6 +90,10 @@ int DocxHostReadByte(void)
     return zr.out[zr.outPos++];
 }
 
+/* Farbe nur ausgeben, wenn eine gesetzt ist: " col=RRGGBB" */
+static void printColor(const DocxColor *c)
+{ if (c->state == DOCX_COLOR_RGB) printf(" col=%02X%02X%02X", c->red, c->green, c->blue); }
+
 static void printGeos(const char *t)
 {
     const unsigned char *p = (const unsigned char *)t;
@@ -105,12 +109,15 @@ void DocxHostParaBegin(const DocxParaAttr *p)
     for (i = 0; i < p->tabCount; i++) printf(" tab%d=%d", i, p->tabPos[i]);
     if (DocxFormatListPrefix(p, prefix) > 0) {
         printf(" prefix=["); printGeos(prefix); printf("]");
+        printColor(&p->color);
     }
     printf("\n");
 }
 void DocxHostTextRun(const char *t, const DocxCharAttr *a)
 {
-    printf("RUN b=%d i=%d u=%d sz=%d [", a->bold, a->italic, a->underline, a->sizeHalfPoints);
+    printf("RUN b=%d i=%d u=%d sz=%d", a->bold, a->italic, a->underline, a->sizeHalfPoints);
+    printColor(&a->color);
+    printf(" [");
     printGeos(t);
     printf("]\n");
 }
@@ -133,6 +140,8 @@ int main(int argc, char **argv)
     { long o, c; int m;
       if (!findEntry("word/document.xml", &o, &c, &m)) { printf("ERROR no-document-xml\n"); return 1; } }
     if (openEntry("word/_rels/document.xml.rels")) DocxScanRels();
+    DocxResetStyles();
+    if (openEntry("word/styles.xml")) DocxScanStyles();
     DocxResetNumbering();
     if (openEntry("word/numbering.xml")) DocxScanNumbering();
     if (openEntry("word/document.xml")) {

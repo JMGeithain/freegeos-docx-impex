@@ -9,7 +9,7 @@
  * ijgjpeg, jeweils aus dem ZIP in eine Temp-Datei extrahiert und
  * als GString-Grafik in den Textfluss eingefuegt), Tabellen als
  * Zeilen-Absaetze mit Tabstopps, Listen mit numbering.xml.
- * Ablauf: rels lesen -> numbering lesen -> document.xml Vorscan
+ * Ablauf: rels, styles (Schriftfarben), numbering lesen -> document.xml Vorscan
  * (nur Bildereignisse sammeln, MiniZip kann waehrend des Lesens
  * nicht zu word/media/... wechseln) -> Bilder dekodieren ->
  * document.xml Hauptlauf (Text + Bilder in Reihenfolge).
@@ -304,6 +304,23 @@ void ApplyPara(SinkCtx *s)
     s->paraPending = 0;
 }
 
+/* Schriftfarbe in ein GEOS-Zeichenformat eintragen. GEOS legt
+ * Farben als ColorQuad ab: CQ_info sagt, ob CQ_redOrIndex ein
+ * Index der 16 Standardfarben ist (CF_INDEX) oder der Rotanteil
+ * einer Echtfarbe (CF_RGB, dazu CQ_green/CQ_blue). Der Bild-
+ * schirm- oder Druckertreiber nimmt bei weniger Farben selbst
+ * die naechstliegende.
+ * Ohne Farbangabe bleibt das Schwarz der Vorgabe stehen.
+ */
+void ApplyColor(VisTextCharAttr *ca, const DocxColor *col)
+{
+    if (col->state != DOCX_COLOR_RGB) return;
+    ca->VTCA_color.CQ_redOrIndex = col->red;
+    ca->VTCA_color.CQ_info = CF_RGB;
+    ca->VTCA_color.CQ_green = col->green;
+    ca->VTCA_color.CQ_blue = col->blue;
+}
+
 /* Absatz beim ersten Inhalt (Text oder Bild) beginnen:
  * Trenner, Absatzformat, ggf. Listenpraefix. */
 /* Zweck: einen ausstehenden Absatz beim ersten Inhalt (Text
@@ -335,6 +352,7 @@ void EnsureParaStarted(SinkCtx *s)
         DocxFormatListPrefix(&s->para, prefix) > 0) {
         static VisTextCharAttr defCa = CHAR_ATTR_FONT_SIZE(FID_DTC_URW_ROMAN, 12);
         VisTextCharAttr ca = defCa;
+        ApplyColor(&ca, &s->para.color);
         @call s->textObj::MSG_VIS_TEXT_SET_CHAR_ATTR(&ca, s->curPos, s->curPos);
         @call s->textObj::MSG_VIS_TEXT_APPEND_PTR(prefix, 0);
         s->curPos += strlen(prefix);
@@ -350,7 +368,7 @@ void EnsureParaStarted(SinkCtx *s)
  * Abstufung, keine Word-Vorlage) oder aus w:sz (halbe Punkt
  * durch 2), sonst 12 pt. Fett bei w:b, Ueberschrift oder
  * Tabellen-Kopfzeile (forceBold), kursiv/unterstrichen aus
- * dem Lauf. Dann Format an der Schreibposition setzen, Text
+ * dem Lauf, Schriftfarbe ueber ApplyColor. Dann Format an der Schreibposition setzen, Text
  * anhaengen und curPos um die Textlaenge weiterzaehlen.
  * Der Text ist bereits GEOS-Zeichensatz (Scanner), hier wird
  * nichts mehr gewandelt.
@@ -369,6 +387,7 @@ void DocxHostTextRun(const char *text, const DocxCharAttr *attr)
         ca.VTCA_textStyles |= TS_BOLD;
     if (attr->italic)    ca.VTCA_textStyles |= TS_ITALIC;
     if (attr->underline) ca.VTCA_textStyles |= TS_UNDERLINE;
+    ApplyColor(&ca, &attr->color);
     @call s->textObj::MSG_VIS_TEXT_SET_CHAR_ATTR(&ca, s->curPos, s->curPos);
     @call s->textObj::MSG_VIS_TEXT_APPEND_PTR(text, 0);
     s->curPos += strlen(text);
@@ -966,8 +985,12 @@ dword _pascal _export ImportProcedure(ImportFrame *ieb, VMChain *vmc)
     imageCount = 0;
     imageIndex = 0;
 
-    /* 1. Beziehungen, 2. Nummerierung (beide optional) */
+    /* 1. Beziehungen, 2. Farben der Formatvorlagen und
+     * Nummerierung (alle optional) */
     if (OpenZipEntry("word/_rels/document.xml.rels")) DocxScanRels();
+    CloseZipEntry();
+    DocxResetStyles();
+    if (OpenZipEntry("word/styles.xml")) DocxScanStyles();
     CloseZipEntry();
     DocxResetNumbering();
     if (OpenZipEntry("word/numbering.xml")) DocxScanNumbering();

@@ -295,3 +295,21 @@ anschließendem normalem fetten Lauf.
   sauber (`shots/82-t11-doc-fix.png`,
   `shots/83-t11-lists-fix.png`, selbst angesehen).
 - Auf Johannes' System ist dieser Stand noch nicht getestet.
+
+## Stand 25.12.2026: farbiger Text
+
+Dabei behoben: Leere Elemente wie `<w:shd .../>` (Schattierung)
+ließen danach alle Tabs und Zeilenumbrüche verschwinden, eine
+gelöschte Absatzmarke (`<w:del .../>`) den ganzen folgenden Text.
+`w:numId="0"` („keine Liste“) erzeugte trotzdem einen
+Aufzählungspunkt.
+
+`docx.lib` 17.562 Byte, SHA256
+`a022fa08ce3ff38d5a66f605d47b2b4ad3e842559e9f04b0922ce3dc4bdb709b`;
+`docxec.lib` 25.930 Byte, SHA256
+`0abfba13e4b37897b187c2b8acbcf783923ab141272e52fa7d0ba2ae0dc8f749`.
+Host-Tests 52/52. In GeoWrite geprüft (FreeGEOS CI-latest in DOSBox,
+64K-Farben): Import mit Farben, Speichern und Wiederöffnen, Bilder aus `t11-lo.docx`
+(`shots/90-farben.png`). Die EC-Fassung ist gebaut, aber nicht
+in GeoWrite getestet. Die benötigten Library-Protokolle sind
+dieselben wie am 15.12.2026.

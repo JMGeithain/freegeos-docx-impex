@@ -41,7 +41,7 @@
  *   Paesse (Vorscan/Hauptlauf) erhalten bleiben muessen.
  * - Was der Scanner nicht kennt, ueberspringt er. Das ist
  *   Absicht: DOCX enthaelt viel, was GeoWrite nicht darstellen
- *   kann (Farben, Schriftarten, Textfelder, Fussnoten ...);
+ *   kann (Schriftarten, Textfelder, Fussnoten ...);
  *   der Text selbst soll trotzdem ankommen.
  * - Die Datei wird in GEOS direkt in imptproc.goc eingebunden
  *   (#include "docxscan.c"), auf dem Host als eigenes Modul
@@ -82,6 +82,9 @@ int attrVal(const char *tag, char *out, int outSize);
 long attrLong(const char *tag, const char *name, long dflt);
 int attrValInt(const char *tag, int dflt);
 int boolVal(const char *tag);
+void parseColor(const char *val, DocxColor *col);
+unsigned long styleHash(const char *id);
+void styleColor(unsigned long id, DocxColor *col);
 void handleTag(Scanner *s, char *tag);
 void ensureRowPara(Scanner *s);
 void emitPendingSep(Scanner *s);
@@ -311,15 +314,102 @@ NumDef *findNum(int numId, int create)
     return 0;
 }
 
+/* ---------- styles.xml-Daten (nur Schriftfarben) ---------- */
+/* Schriftfarben der Formatvorlagen aus word/styles.xml. Word
+ * faerbt damit z. B. Ueberschriften und Hyperlinks blau, ohne
+ * dass am Text selbst eine Farbe steht.
+ * Je Vorlage werden nur Kennung (w:styleId), Grundlage
+ * (w:basedOn) und Farbe behalten. Statt der Namen steht eine
+ * 32-Bit-Pruefzahl in der Tabelle (styleHash): 12 Byte je
+ * Vorlage, und lange Namen muessen nicht gekuerzt werden.
+ * - styleDefaults: Farbe aus w:docDefaults, gilt fuer alles
+ * - styleDefaultId: Standard-Absatzvorlage (w:default="1"),
+ *   gilt fuer Absaetze ohne w:pStyle
+ * Mehr als MAX_COLOR_STYLES Vorlagen fallen still weg, der Text
+ * bleibt dann schwarz.
+ */
+#define MAX_COLOR_STYLES 200
+typedef struct {
+    unsigned long id;             /* styleHash(w:styleId) */
+    unsigned long base;           /* styleHash(w:basedOn), 0 = keine */
+    DocxColor color;
+} ColorStyle;
+static ColorStyle colorStyles[MAX_COLOR_STYLES];
+static int colorStyleCount;
+static DocxColor styleDefaults;
+static unsigned long styleDefaultId;
+
+/* Pruefzahl eines Vorlagennamens, h = h * 31 + Zeichen (als
+ * Schieben und Abziehen geschrieben). 0 heisst "keine Vorlage"
+ * und kommt deshalb als Ergebnis nicht vor. */
+unsigned long styleHash(const char *id)
+{
+    unsigned long h = 7;
+    while (*id) h = (h << 5) - h + (unsigned char)*id++;
+    return h ? h : 1;
+}
+
+/* Schriftfarbe der Vorlage id nach col holen. Nennt die Vorlage
+ * selbst keine Farbe, gilt die ihrer Grundlage usw. (hoechstens
+ * 10 Stufen, damit eine fehlerhafte Datei mit einem Kreis nicht
+ * haengen bleibt). Ohne Treffer bleibt col unveraendert.
+ */
+void styleColor(unsigned long id, DocxColor *col)
+{
+    int depth, i;
+    for (depth = 0; id && depth < 10; depth++) {
+        for (i = 0; i < colorStyleCount; i++)
+            if (colorStyles[i].id == id) break;
+        if (i == colorStyleCount) return;
+        if (colorStyles[i].color.state != DOCX_COLOR_NONE) {
+            *col = colorStyles[i].color;
+            return;
+        }
+        id = colorStyles[i].base;
+    }
+}
+
+/* Farbwert aus w:color w:val lesen: "auto" oder sechs
+ * Hexziffern RRGGBB. Alles andere laesst col unveraendert.
+ * Zwei Farben werden als "automatisch" behandelt:
+ * - Schwarz: ist die Standardfarbe von GeoWrite, so entstehen
+ *   keine unnoetigen Zeichenformate.
+ * - (Fast) Weiss: steht in Word auf dunklem Grund, z. B. in
+ *   Tabellenkoepfen. Den Grund uebernimmt der Import nicht, der
+ *   Text waere auf weissem Papier unsichtbar.
+ */
+void parseColor(const char *val, DocxColor *col)
+{
+    unsigned char rgb[3]; int i, d;
+    if (!strcmp(val, "auto")) { col->state = DOCX_COLOR_AUTO; return; }
+    rgb[0] = rgb[1] = rgb[2] = 0;
+    for (i = 0; i < 6; i++) {
+        char c = val[i];
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        else return;
+        rgb[i / 2] = (unsigned char)(rgb[i / 2] * 16 + d);
+    }
+    if (val[6]) return;
+    col->red = rgb[0]; col->green = rgb[1]; col->blue = rgb[2];
+    col->state = DOCX_COLOR_RGB;
+    if ((!rgb[0] && !rgb[1] && !rgb[2]) ||
+        (rgb[0] > 240 && rgb[1] > 240 && rgb[2] > 240))
+        col->state = DOCX_COLOR_AUTO;
+}
+
 /* ---------- Scanner ---------- */
-/* Die drei Scan-Modi von scanLoop: Haupttext, Beziehungen
- * (document.xml.rels) und Nummerierung (numbering.xml).
+/* Die Scan-Modi von scanLoop: Haupttext, Beziehungen
+ * (document.xml.rels), Nummerierung (numbering.xml) und
+ * Formatvorlagen (styles.xml, nur Farben).
  * Der Vorscan ist kein eigener Modus, sondern MODE_DOCUMENT
  * mit imagesOnly=1 (in scanLoop als mode 3 uebergeben).
  */
 #define MODE_DOCUMENT 0
 #define MODE_RELS     1
 #define MODE_NUMBERING 2
+#define MODE_STYLES   4      /* 3 ist der Vorscan, siehe scanLoop */
 
 /* Der gesamte Zustand eines Scan-Durchlaufs. Alles, was der
  * Scanner sich zwischen zwei Tags merken muss, steht hier;
@@ -359,6 +449,16 @@ NumDef *findNum(int numId, int create)
  *   Punkt, gemerkt bis zum folgenden a:blip/v:imagedata.
  * - curAbstractId/curLvl/curNumId/curOverrideLvl: Position
  *   im numbering.xml-Scan (in welcher Vorlage/Liste/Ebene).
+ * - emptyTag: das aktuelle Tag ist ein leeres Element (<x/>),
+ *   es folgt also kein End-Tag.
+ * - paraColor: Schriftfarbe der Absatzvorlage; jeder Lauf des
+ *   Absatzes beginnt damit.
+ * - changeDepth: in w:rPrChange/w:pPrChange. Dort steht das
+ *   alte Format vor einer verfolgten Aenderung; dessen Farbe
+ *   darf die neue nicht ueberschreiben.
+ * - curStyle/inDefaults/inCondFmt: Position im styles.xml-Scan
+ *   (Index in colorStyles oder -1, in w:docDefaults, in den
+ *   bedingten Formaten einer Tabellenvorlage).
  * - textBuf/textLen: Puffer fuer den laufenden Text; wird
  *   bei jedem Tag und bei Fuellung mit flushText abgegeben,
  *   damit der Host Text immer mit dem Format des Laufs
@@ -387,6 +487,10 @@ struct Scanner {
     int extentWpt, extentHpt;
     /* numbering.xml-Scan */
     int curAbstractId, curLvl, curNumId, curOverrideLvl;
+    /* Schriftfarbe */
+    int emptyTag, changeDepth;
+    DocxColor paraColor;
+    int curStyle, inDefaults, inCondFmt;
     char textBuf[256]; int textLen;
 };
 
@@ -694,6 +798,14 @@ void finalizeListPara(Scanner *s)
     int lvl = s->para.listLevel;
     if (s->paraListFinalized || s->imagesOnly) return;
     s->paraListFinalized = 1;
+/* w:numId w:val="0" heisst "ausdruecklich keine Liste": Word und
+ * LibreOffice schalten damit bei einem Absatz (oft Ueberschriften)
+ * die Liste der Vorlage ab. */
+    if (s->paraNumId == 0) {
+        s->para.listLevel = -1;
+        DocxHostParaBegin(&s->para);
+        return;
+    }
     if (lvl < 0 && s->styleIsList) {
         lvl = 0;
         s->para.listLevel = 0;
@@ -879,6 +991,59 @@ void handleTag(Scanner *s, char *tag)
         return;
     }
 
+/* Modus Formatvorlagen (word/styles.xml): je w:style einen
+ * Eintrag in colorStyles anlegen und w:basedOn und w:color
+ * eintragen. w:color ausserhalb eines w:style gehoert zu
+ * w:docDefaults. Die bedingten Formate der Tabellenvorlagen
+ * (w:tblStylePr, z. B. weisse Kopfzeile) bleiben aussen vor.
+ */
+    if (s->mode == MODE_STYLES) {
+        if (!strcmp(name, "docDefaults")) s->inDefaults = !endTag;
+        else if (!strcmp(name, "tblStylePr")) {
+            if (!s->emptyTag) s->inCondFmt = !endTag;
+        }
+        else if (!strcmp(name, "style")) {
+            s->curStyle = -1;
+            if (!endTag && colorStyleCount < MAX_COLOR_STYLES &&
+                attrGet(tag, "w:styleId", val, sizeof(val))) {
+                ColorStyle *st = &colorStyles[colorStyleCount];
+                memset(st, 0, sizeof(ColorStyle));
+                st->id = styleHash(val);
+                s->curStyle = colorStyleCount++;
+                if (attrGet(tag, "w:default", val, sizeof(val)) &&
+                    (!strcmp(val, "1") || !strcmp(val, "true")) &&
+                    attrGet(tag, "w:type", val, sizeof(val)) &&
+                    !strcmp(val, "paragraph"))
+                    styleDefaultId = st->id;
+            }
+        }
+        else if (!endTag && !s->inCondFmt && attrVal(tag, val, sizeof(val))) {
+            if (!strcmp(name, "basedOn")) {
+                if (s->curStyle >= 0)
+                    colorStyles[s->curStyle].base = styleHash(val);
+            } else if (!strcmp(name, "color")) {
+                if (s->curStyle >= 0)
+                    parseColor(val, &colorStyles[s->curStyle].color);
+                else if (s->inDefaults) parseColor(val, &styleDefaults);
+            }
+        }
+        return;
+    }
+
+/* Leere Behaelter (<w:rPr/>, <w:shd .../>, <w:del .../>) haben
+ * kein End-Tag. Die Zaehler prDepth/delDepth unten wuerden fuer
+ * sie nur hoch- und nie wieder heruntergezaehlt; danach fehlten
+ * alle Tabs und Zeilenumbrueche (prDepth) oder sogar der ganze
+ * weitere Text (delDepth). Sie enthalten nichts, also weg.
+ */
+    if (s->emptyTag &&
+        (!strcmp(name, "shd") || !strcmp(name, "del") ||
+         !strcmp(name, "rPr") || !strcmp(name, "pPr") ||
+         !strcmp(name, "tblPr") || !strcmp(name, "tcPr") ||
+         !strcmp(name, "sectPr") || !strcmp(name, "numPr") ||
+         !strcmp(name, "rPrChange") || !strcmp(name, "pPrChange")))
+        return;
+
 /* Modus Haupttext (word/document.xml). Die Reihenfolge der
  * Zweige ist wichtig: Eigenschaften-Bloecke (pPr/rPr/tblPr/
  * sectPr/numPr/shd) und Tabellen-Tags werden vor den
@@ -893,6 +1058,10 @@ void handleTag(Scanner *s, char *tag)
     else if (!strcmp(name, "del")) {
         if (!endTag) s->delDepth++;
         else if (s->delDepth) s->delDepth--;
+    }
+    else if (!strcmp(name, "rPrChange") || !strcmp(name, "pPrChange")) {
+        if (!endTag) s->changeDepth++;
+        else if (s->changeDepth) s->changeDepth--;
     }
 /* Tabellenanfang/-ende. Nur die aeusserste Tabelle
  * (tableDepth 0 -> 1) setzt Spalten/Zeilen-Zustand zurueck
@@ -1008,8 +1177,12 @@ void handleTag(Scanner *s, char *tag)
  * melden; w:pPr meldet danach die ergaenzten Werte erneut,
  * der Host nimmt die letzte Meldung vor dem ersten Inhalt.
  * Im Vorscan wird nichts gemeldet.
+ * paraColor beginnt mit der Farbe der Standard-Absatzvorlage;
+ * ein w:pStyle ersetzt sie unten.
  */
     else if (!endTag && !strcmp(name, "p")) {
+        s->paraColor = styleDefaults;
+        styleColor(styleDefaultId, &s->paraColor);
         if (s->tableDepth > 0) {
             /* Absatz in Tabellenzelle: kein eigener Absatz,
              * Folgeabsaetze mit Leerzeichen verbinden */
@@ -1022,6 +1195,7 @@ void handleTag(Scanner *s, char *tag)
             s->paraNumId = -1;
             s->paraListFinalized = 0;
             s->styleIsList = 0;
+            s->para.color = s->paraColor;
             s->inPara = 1;
             if (!s->imagesOnly) DocxHostParaBegin(&s->para);
         }
@@ -1062,13 +1236,15 @@ void handleTag(Scanner *s, char *tag)
     }
 /* Laufanfang/-ende (w:r): Das Zeichenformat wird je Lauf neu
  * begonnen, weil Word jeden Lauf mit seinen eigenen w:rPr
- * beschreibt und nichts vom vorigen Lauf erbt. Am Laufende
+ * beschreibt und nichts vom vorigen Lauf erbt; nur die Farbe
+ * beginnt mit der der Absatzvorlage. Am Laufende
  * wird der Text abgegeben, solange das Format noch das
  * dieses Laufs ist. w:t darunter schaltet den eigentlichen
  * Text frei; nur dort darf scanLoop Zeichen sammeln.
  */
     else if (!endTag && !strcmp(name, "r")) {
         memset(&s->run, 0, sizeof(s->run)); s->inRun = 1;
+        s->run.color = s->paraColor;
     }
     else if (endTag && !strcmp(name, "r")) { flushText(s); s->inRun = 0; }
     else if (!strcmp(name, "t")) {
@@ -1138,13 +1314,19 @@ void handleTag(Scanner *s, char *tag)
  * (z. B. ListParagraph, ListBullet) markiert den Absatz als
  * Listenpunkt, auch wenn kein w:numPr folgt; eine Ziffer am
  * Ende wird als Ebene gelesen (ListBullet2 -> Ebene 1).
- * Andere Stile (Quote, Title, eigene) werden ignoriert -
- * ihre Formatierung steht in styles.xml, die der Scanner
- * bewusst nicht liest.
+ * Von allen Stilen, auch den hier nicht genannten (Quote,
+ * Title, eigene) und denen in Tabellenzellen, wird die
+ * Schriftfarbe aus styles.xml uebernommen (styleColor), ihre
+ * uebrige Formatierung nicht.
  */
-    else if (s->inParaPr && s->tableDepth == 0 && !endTag &&
-             !strcmp(name, "pStyle")) {
-        if (attrVal(tag, val, sizeof(val))) {
+    else if (s->inParaPr && !endTag && !strcmp(name, "pStyle")) {
+        int have = attrVal(tag, val, sizeof(val));
+        if (have && !s->changeDepth) {
+            s->paraColor = styleDefaults;
+            styleColor(styleHash(val), &s->paraColor);
+            if (s->tableDepth == 0) s->para.color = s->paraColor;
+        }
+        if (have && s->tableDepth == 0) {
             if (!strncmp(val, "Heading", 7) || !strncmp(val, "heading", 7) ||
                 !strncmp(val, "berschrift", 10)) {
                 char last = val[strlen(val) - 1];
@@ -1177,10 +1359,22 @@ void handleTag(Scanner *s, char *tag)
 /* Zeichenformat des Laufs aus w:rPr: fett (w:b), kursiv
  * (w:i), unterstrichen (w:u, ausser w:val="none") und
  * Schriftgroesse (w:sz in halben Punkt). boolVal wertet
- * w:val="false" als aus. Schriftart (w:rFonts), Farbe und
- * alles Weitere wird ignoriert; GeoWrite bekommt eine
- * einheitliche Schrift (siehe imptproc.goc).
+ * w:val="false" als aus. Schriftart (w:rFonts) und alles
+ * Weitere wird ignoriert; GeoWrite bekommt eine einheitliche
+ * Schrift (siehe imptproc.goc).
+ * Schriftfarbe: w:rStyle (Zeichenvorlage, z. B. Hyperlink)
+ * steht im XML immer vor w:color, die Angabe am Text gewinnt
+ * also. Ein w:rPr innerhalb von w:pPr beschreibt die Absatz-
+ * marke; deren Farbe bekommt das Listenzeichen.
  */
+    else if (s->inRunPr && !endTag && !s->changeDepth &&
+             (!strcmp(name, "color") || !strcmp(name, "rStyle"))) {
+        DocxColor *col = s->inParaPr ? &s->para.color : &s->run.color;
+        if (attrVal(tag, val, sizeof(val))) {
+            if (name[0] == 'c') parseColor(val, col);
+            else styleColor(styleHash(val), col);
+        }
+    }
     else if (s->inRunPr && !endTag && !strcmp(name, "b"))
         s->run.bold = boolVal(tag);
     else if (s->inRunPr && !endTag && !strcmp(name, "i"))
@@ -1195,7 +1389,7 @@ void handleTag(Scanner *s, char *tag)
 
 /* Zweck: einen kompletten Scan-Durchlauf fahren - Bytes
  * lesen, Tags und Text trennen, handleTag aufrufen.
- * Eingabe mode: MODE_RELS, MODE_NUMBERING, MODE_DOCUMENT
+ * Eingabe mode: MODE_RELS, MODE_NUMBERING, MODE_STYLES, MODE_DOCUMENT
  * oder 3 fuer den Vorscan (Dokument, nur Bilder).
  * Rueckgabe 0 = in Ordnung, 1 = kein w:document gesehen
  * (nur im Dokument-Modus; rels/numbering sind optional und
@@ -1218,6 +1412,7 @@ int scanLoop(int mode)
     s.para.listLevel = -1;
     s.paraNumId = -1;
     s.curAbstractId = -1; s.curNumId = -1; s.curLvl = 0;
+    s.curStyle = -1;
     s.curOverrideLvl = 0; s.prevSpan = 1; s.curSpan = 1;
 
 /* Hauptschleife ueber den Byte-Strom. Bei '<' beginnt ein
@@ -1250,7 +1445,8 @@ int scanLoop(int mode)
             tag[n] = 0;
             if (tag[0] == '?' || tag[0] == '!') continue;
             /* leeres Element <w:br/> wie Start-Tag behandeln */
-            if (n > 0 && tag[n - 1] == '/') tag[n - 1] = 0;
+            s.emptyTag = n > 0 && tag[n - 1] == '/';
+            if (s.emptyTag) tag[n - 1] = 0;
             flushText(&s);
             handleTag(&s, tag);
         } else if (s.inText && s.mode == MODE_DOCUMENT) {
@@ -1264,13 +1460,25 @@ int scanLoop(int mode)
     return 0;
 }
 
-/* Die drei oeffentlichen Einstiege (Vertrag in docxscan.h).
+/* Die oeffentlichen Einstiege (Vertrag in docxscan.h).
  * DocxScanRels liest die Beziehungen, DocxResetNumbering
  * leert die Listen-Tabellen vor einem Import,
  * DocxScanNumbering liest numbering.xml und DocxScanDocument
  * den Haupttext (imagesOnly=1: Vorscan nur fuer Bilder).
  */
 int DocxScanRels(void) { return scanLoop(MODE_RELS); }
+
+/* Farbtabelle der Formatvorlagen leeren. Vor jedem Import
+ * aufrufen, damit ohne styles.xml keine Farben eines vorherigen
+ * Dokuments weiterwirken. */
+void DocxResetStyles(void)
+{
+    colorStyleCount = 0;
+    styleDefaultId = 0;
+    memset(&styleDefaults, 0, sizeof(styleDefaults));
+}
+/* Schriftfarben der Formatvorlagen aus styles.xml einlesen. */
+int DocxScanStyles(void) { return scanLoop(MODE_STYLES); }
 
 /* Listen-Tabellen leeren: alle Plaetze frei (-1) und
  * numberingLoaded aus. Aufrufen, bevor optional

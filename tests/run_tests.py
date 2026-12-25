@@ -207,5 +207,77 @@ check("t13 jpeg-fehlerpfad meldet fehlschlag",
       "jz\treturnErr" in asm and "mov\tax, 1" in asm
       and "jz\treturnMem" not in asm, asm[-2000:])
 
+# 14: Schriftfarben: am Text, aus Formatvorlagen (mit Grundlage,
+# Standardvorlage, docDefaults), Zeichenvorlage, "auto", Weiss,
+# Listenzeichen, Tabellenzelle, verfolgte Aenderung
+styles = ('<?xml version="1.0"?><w:styles xmlns:w="urn:x">'
+  '<w:docDefaults><w:rPrDefault><w:rPr><w:color w:val="101010"/></w:rPr></w:rPrDefault></w:docDefaults>'
+  '<w:style w:type="paragraph" w:default="1" w:styleId="Standard"><w:rPr><w:color w:val="333333"/></w:rPr></w:style>'
+  '<w:style w:type="paragraph" w:styleId="Heading1"><w:basedOn w:val="Standard"/>'
+  '<w:rPr><w:color w:val="2F5496" w:themeColor="accent1"/></w:rPr></w:style>'
+  '<w:style w:type="paragraph" w:styleId="Heading2"><w:basedOn w:val="Heading1"/></w:style>'
+  '<w:style w:type="character" w:styleId="Hyperlink"><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>'
+  '<w:style w:type="paragraph" w:styleId="KreisA"><w:basedOn w:val="KreisB"/></w:style>'
+  '<w:style w:type="paragraph" w:styleId="KreisB"><w:basedOn w:val="KreisA"/></w:style>'
+  '<w:style w:type="table" w:styleId="Gitter"><w:tblStylePr w:type="firstRow"><w:rPr><w:color w:val="ABCDEF"/></w:rPr></w:tblStylePr></w:style>'
+  '</w:styles>')
+def fr(text, rpr=""):
+    return f'<w:r><w:rPr>{rpr}</w:rPr><w:t>{text}</w:t></w:r>'
+def fp(style, runs, extra=""):
+    st = f'<w:pStyle w:val="{style}"/>' if style else ""
+    return f'<w:p><w:pPr>{st}{extra}</w:pPr>{runs}</w:p>'
+rot = '<w:color w:val="FF0000"/>'
+p = os.path.join(HERE, "t14.docx")
+docx(p, fp("", fr("Direkt", rot) + fr("Vorgabe") + fr("Auto", '<w:color w:val="auto"/>')
+             + fr("Weiss", '<w:color w:val="FFFFFF"/>') + fr("Unsinn", '<w:color w:val="blau"/>'))
+        + fp("Heading1", fr("Titel")) + fp("Heading2", fr("Untertitel"))
+        + fp("Heading1", fr("TitelRot", rot)) + fp("KreisA", fr("Kreis"))
+        + fp("", fr("Link", '<w:rStyle w:val="Hyperlink"/>'))
+        + fp("", fr("Punkt"), '<w:numPr><w:ilvl w:val="0"/></w:numPr><w:rPr><w:color w:val="00B050"/></w:rPr>')
+        + fp("", fr("Geaendert", rot + '<w:rPrChange><w:rPr><w:color w:val="0000FF"/></w:rPr></w:rPrChange>'))
+        + '<w:tbl><w:tr><w:tc>' + fp("Heading1", fr("Zelle")) + '</w:tc><w:tc>'
+        + fp("", fr("ZelleRot", rot)) + '</w:tc></w:tr></w:tbl>',
+     {"word/styles.xml": styles})
+rc, out = run(p)
+def lauf(text):          # Zeile des Laufs mit diesem Text
+    return next((l for l in out.splitlines() if l.startswith("RUN") and l.endswith(f"[{text}]")), "")
+check("t14 farbe am text", rc == 0 and "col=FF0000" in lauf("Direkt"), out)
+check("t14 standardvorlage", "col=333333" in lauf("Vorgabe") and "col=333333" in lauf("Unsinn"), out)
+check("t14 auto und weiss schwarz", lauf("Auto") and "col=" not in lauf("Auto")
+      and lauf("Weiss") and "col=" not in lauf("Weiss"), out)
+check("t14 vorlage und grundlage", "col=2F5496" in lauf("Titel") and "col=2F5496" in lauf("Untertitel"), out)
+check("t14 text vor vorlage", "col=FF0000" in lauf("TitelRot"), out)
+check("t14 kreis haengt nicht", "col=101010" in lauf("Kreis"), out)
+check("t14 zeichenvorlage", "col=0563C1" in lauf("Link"), out)
+check("t14 listenzeichen", "prefix=[<A5> ] col=00B050" in out and "col=333333" in lauf("Punkt"), out)
+check("t14 verfolgte aenderung", "col=FF0000" in lauf("Geaendert"), out)
+check("t14 tabellenzelle", "col=2F5496" in lauf("Zelle") and "col=FF0000" in lauf("ZelleRot"), out)
+
+# ohne styles.xml: keine Vorlagenfarben, Farbe am Text bleibt
+docx(p, fp("Heading1", fr("Titel") + fr("Rot", rot)))
+rc, out = run(p)
+check("t14 ohne styles.xml", "col=" not in lauf("Titel") and "col=FF0000" in lauf("Rot"), out)
+
+# 15: leere Behaelter (Regression): <w:shd/> verschluckte alle
+# folgenden Tabs/Umbrueche, <w:del/> an der Absatzmarke den
+# ganzen folgenden Text
+p = os.path.join(HERE, "t15.docx")
+docx(p, fp("", fr("Schattiert", '<w:shd w:val="clear" w:fill="FFFF00"/>')
+             + '<w:r><w:tab/><w:t>nachTab</w:t></w:r>')
+        + fp("", fr("Vorher"), '<w:rPr><w:del w:id="1" w:author="x"/></w:rPr>')
+        + fp("", fr("Nachher")))
+rc, out = run(p)
+check("t15 tab nach shd", "<09>nachTab" in out or "[<09>]" in out, out)
+check("t15 text nach del-marke", lauf("Vorher") and lauf("Nachher"), out)
+
+# 16: von LibreOffice geschriebenes DOCX mit Farben (t16-lo.docx)
+rc, out = run(os.path.join(HERE, "t16-lo.docx"))
+check("t16 libreoffice farben", rc == 0 and "col=FF0000" in lauf("rot")
+      and "col=0000FF" in lauf("blau") and "col=00B050" in lauf("hellgruen")
+      and "col=ED7D31" in lauf("orange"), out)
+check("t16 ueberschrift aus vorlage", "col=" in lauf("Farbiger Text in GeoWrite"), out)
+
+check("t16 numId 0 ist keine liste", "head=1 list=0" not in out.split("MAIN")[1].split("RUN")[0].splitlines()[-1], out)
+
 print("FEHLER:", len(fails))
 sys.exit(1 if fails else 0)

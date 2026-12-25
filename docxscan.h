@@ -10,7 +10,9 @@
  * Ablauf im Host (imptproc.goc bzw. tests/hosttest.c):
  *   1. word/_rels/document.xml.rels oeffnen, DocxScanRels()
  *      -> DocxHostRel(id, target) je Beziehung
- *   2. word/numbering.xml oeffnen (falls vorhanden),
+ *   2. word/styles.xml oeffnen (falls vorhanden),
+ *      DocxScanStyles() (Schriftfarben der Formatvorlagen);
+ *      word/numbering.xml oeffnen (falls vorhanden),
  *      DocxScanNumbering()
  *   3. word/document.xml oeffnen, DocxScanDocument(1)
  *      (Vorscan: nur DocxHostImage-Ereignisse sammeln, weil MiniZip
@@ -28,7 +30,7 @@
  *   DocxHostReadByte() und meldet alles Gefundene ueber die
  *   DocxHost...-Rueckrufe an den Host zurueck (Absatzbeginn,
  *   Textlauf, Absatzende, Bild, Beziehung).
- * - Ablauf und Reihenfolge der drei Scans stehen im Kopfkommentar
+ * - Ablauf und Reihenfolge der Scans stehen im Kopfkommentar
  *   oben; die eigentliche Arbeit macht docxscan.c, das Einfuegen
  *   in GeoWrite macht imptproc.goc.
  * - Alle Strukturen hier sind bewusst einfache int-Felder: Der
@@ -72,17 +74,35 @@
 
 #define DOCX_MAX_TABS     12   /* Tabstopps je Tabellenzeile */
 
+/* Zustand einer Schriftfarbe (DocxColor.state):
+ * NONE  = keine Angabe, die Farbe der Formatvorlage gilt weiter
+ * AUTO  = ausdruecklich "automatisch": schwarz, auch wenn die
+ *         Formatvorlage eine Farbe vorgibt
+ * RGB   = Farbe steht in red/green/blue (je 0..255)
+ */
+#define DOCX_COLOR_NONE   0
+#define DOCX_COLOR_AUTO   1
+#define DOCX_COLOR_RGB    2
+
+typedef struct {
+    unsigned char state;         /* DOCX_COLOR_* */
+    unsigned char red, green, blue;
+} DocxColor;
+
 typedef struct {
 /* DocxCharAttr: Zeichenformat eines Textlaufs (w:r in Word).
  * bold/italic/underline sind 0/1-Schalter aus w:b, w:i, w:u.
  * sizeHalfPoints ist die Schriftgroesse in halben Punkt, so wie
  * Word sie in w:sz ablegt (24 = 12 pt); 0 bedeutet "keine Angabe,
- * Host nimmt seine Standardgroesse". Schriftart und Farbe werden
- * bewusst nicht uebernommen, GeoWrite bekommt eine einheitliche
- * Schrift (siehe DocxHostTextRun in imptproc.goc).
+ * Host nimmt seine Standardgroesse". color ist die Schriftfarbe
+ * aus w:color, der Zeichenvorlage (w:rStyle) oder der Absatz-
+ * vorlage (w:pStyle). Die Schriftart wird bewusst nicht
+ * uebernommen, GeoWrite bekommt eine einheitliche Schrift (siehe
+ * DocxHostTextRun in imptproc.goc).
  */
     int bold, italic, underline;
     int sizeHalfPoints;      /* 0 = Standard */
+    DocxColor color;         /* Schriftfarbe */
 } DocxCharAttr;
 
 typedef struct {
@@ -118,6 +138,8 @@ typedef struct {
     int forceBold;           /* Kopfzeile einer Tabelle */
     int tabCount;            /* Tabstopps fuer die Spalten */
     int tabPos[DOCX_MAX_TABS]; /* Positionen in Punkt ab Zeilenanfang */
+    DocxColor color;         /* Farbe der Absatzmarke, gilt fuer das
+                              * Listenzeichen (wie in Word) */
 } DocxParaAttr;
 
 /* Direkte Host-Funktionen statt Funktionszeigern:
@@ -158,7 +180,7 @@ void DocxHostRel(const char *id, const char *target);
 /* Scans; der Host oeffnet vorher den passenden ZIP-Eintrag und
  * DocxHostReadByte liefert dessen Bytes.
  * Rueckgabe 0 = ok, sonst Fehlercode (1 = kein gueltiges Dokument). */
-/* Die drei Scan-Einstiege. Vor jedem Aufruf oeffnet der Host
+/* Die Scan-Einstiege. Vor jedem Aufruf oeffnet der Host
  * den passenden Eintrag im ZIP; DocxHostReadByte liefert dann
  * dessen Bytes. Rueckgabe 0 = in Ordnung, 1 = kein gueltiges
  * Dokument (nur DocxScanDocument prueft das: Es muss ein
@@ -170,6 +192,8 @@ void DocxHostRel(const char *id, const char *target);
  * Bildereignisse meldet und Text/Listen auslaesst.
  */
 int DocxScanRels(void);
+void DocxResetStyles(void);    /* vor optionalem DocxScanStyles */
+int DocxScanStyles(void);      /* word/styles.xml: nur Schriftfarben */
 void DocxResetNumbering(void); /* vor optionalem DocxScanNumbering */
 int DocxScanNumbering(void);
 int DocxScanDocument(int imagesOnly);

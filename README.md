@@ -17,6 +17,11 @@ sauber abgelehnt.
 
 - Absätze mit Ausrichtung (links/zentriert/rechts/Blocksatz)
 - Fett, kursiv, unterstrichen, Schriftgröße
+- Schriftfarbe am Text (`w:color`), aus Zeichen- und Absatzvorlagen
+  (`styles.xml` mit Grundlagen, Standardvorlage und `docDefaults`); auch
+  Listenzeichen und Tabellenzellen. Echtfarben (RGB), weniger
+  Farben rechnet der Treiber selbst um. Fast weißer Text wird
+  schwarz, weil sein dunkler Hintergrund nicht mitkommt.
 - Überschriften (Formatvorlagen Heading1–6) grob als größere Fettschrift
 - Listen mit `numbering.xml`: Aufzählung (Ebenen-Zeichen) und
   Nummerierung (dezimal, Buchstaben, römisch, Startwerte,
@@ -33,7 +38,8 @@ sauber abgelehnt.
   (ODT und andere ZIPs werden abgelehnt)
 - Nur Import; Export meldet sauber „nicht unterstützt“
 
-Nicht enthalten: Formatvorlagen aus styles.xml, Fußnoten,
+Nicht enthalten: Formatvorlagen aus styles.xml (außer der
+Schriftfarbe), Hintergrund- und Markierungsfarben, Fußnoten,
 Hyperlinks, Kopf-/Fußzeilen. Verankerte/floatende Bilder werden
 inline eingefügt; EMF/WMF/GIF/BMP/TIFF und externe Bilder werden
 übersprungen; verschachtelte Tabellen werden als Text in die
@@ -72,6 +78,24 @@ ZIP-Lesen über die vorhandene MiniZip/zlib
 Vor dem ersten Build prüfen (siehe TESTBERICHT.md):
 freie Token-ID in `docx.gp`, MiniZip-Signaturen in `imptproc.goc`
 gegen die Header in `Library/Breadbox/MiniZip` abgleichen.
+
+## Stand 25.12.2026: farbiger Text
+
+Dabei behoben: Leere Elemente wie `<w:shd .../>` (Schattierung)
+ließen danach alle Tabs und Zeilenumbrüche verschwinden, eine
+gelöschte Absatzmarke (`<w:del .../>`) den ganzen folgenden Text.
+`w:numId="0"` („keine Liste“) erzeugte trotzdem einen
+Aufzählungspunkt.
+
+`docx.lib` 17.562 Byte, SHA256
+`a022fa08ce3ff38d5a66f605d47b2b4ad3e842559e9f04b0922ce3dc4bdb709b`;
+`docxec.lib` 25.930 Byte, SHA256
+`0abfba13e4b37897b187c2b8acbcf783923ab141272e52fa7d0ba2ae0dc8f749`.
+Host-Tests 52/52. In GeoWrite geprüft (FreeGEOS CI-latest in DOSBox,
+64K-Farben): Import mit Farben, Speichern und Wiederöffnen, Bilder aus `t11-lo.docx`
+(`shots/90-farben.png`). Die EC-Fassung ist gebaut, aber nicht
+in GeoWrite getestet. Die benötigten Library-Protokolle sind
+dieselben wie am 15.12.2026.
 
 ## Lizenz
 
