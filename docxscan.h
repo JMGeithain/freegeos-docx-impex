@@ -198,6 +198,14 @@ void DocxResetNumbering(void); /* vor optionalem DocxScanNumbering */
 int DocxScanNumbering(void);
 int DocxScanDocument(int imagesOnly);
 
+/* Gemeinsame Hilfen fuer docxscan.c und docold.c:
+ * DocxSetColor traegt eine Farbe ein; Schwarz und (fast) Weiss
+ * werden "automatisch" (Begruendung in docxscan.c).
+ * DocxSetTabs berechnet aus n Spaltenbreiten in Twips die Tabstopps
+ * einer Tabellenzeile (para->tabCount, tabPos). */
+void DocxSetColor(DocxColor *col, int red, int green, int blue);
+void DocxSetTabs(DocxParaAttr *para, const int *widths, int n);
+
 /* DocxFormatListPrefix baut aus listKind/listFmt/listNumber/
  * listLevel das sichtbare Zeichen vor einem Listenpunkt
  * (Aufzaehlungszeichen oder "3. ", "b. ", "IV. "). Der Host

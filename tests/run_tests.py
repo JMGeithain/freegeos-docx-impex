@@ -279,5 +279,52 @@ check("t16 ueberschrift aus vorlage", "col=" in lauf("Farbiger Text in GeoWrite"
 
 check("t16 numId 0 ist keine liste", "head=1 list=0" not in out.split("MAIN")[1].split("RUN")[0].splitlines()[-1], out)
 
+# 17: altes DOC-Format (docold.c), von LibreOffice geschrieben:
+# Farben, Schnitte, Groessen, Listen, Tabelle mit Tabstopps
+rc, out = run(os.path.join(HERE, "t17-farben.doc"))
+check("t17 doc rc+erkennung", rc == 0 and "PROBE=0" in out, out)
+check("t17 doc farben", "col=FF0000" in lauf("rot") and "col=00B050" in lauf("hellgruen")
+      and "col=ED7D31" in lauf("orange") and "col=843C0C" in lauf("braun")
+      and "col=" not in lauf("Kopf weiss"), out)
+check("t17 doc schnitte+groesse", "b=1 i=0 u=0" in lauf("Fett und rot")
+      and "i=1" in lauf("kursiv und blau") and "u=1" in lauf("unterstrichen und gruen")
+      and "sz=48" in lauf("Grosser oranger Text"), out)
+check("t17 doc vorlage", "b=1" in lauf("Farbiger Text in GeoWrite")
+      and "col=365F91" in lauf("Farbiger Text in GeoWrite"), out)
+check("t17 doc liste", out.count("prefix=[<A5> ]") == 2, out)
+check("t17 doc tabelle", out.count("tbl=1 bold=0 tabs=1 tab0=216") == 2
+      and "col=0000FF" in lauf("Zelle blau"), out)
+check("t17 doc umlaute", "<8A><9A><9F><A7>." in out, out)
+
+# 18: DOC-Fehlerwege: abgeschnitten, kein Word darin, kein Speicher
+data = open(os.path.join(HERE, "t17-farben.doc"), "rb").read()
+p = os.path.join(HERE, "t18.doc")
+for n in (600, 5000, len(data) // 2):
+    open(p, "wb").write(data[:n])
+    rc, out = run(p)
+    check(f"t18 abgeschnitten bei {n}", "ERROR" in out or "RC=0" in out, out)
+open(p, "wb").write(data.replace("WordDocument".encode("utf-16le"),
+                                 "XordDocument".encode("utf-16le")))
+rc, out = run(p)
+check("t18 kein word-dokument", rc != 0 and "ERROR doc 1" in out, out)
+os.environ["DOCOLD_NOMEM"] = "1"
+rc, out = run(os.path.join(HERE, "t17-farben.doc"))
+del os.environ["DOCOLD_NOMEM"]
+check("t18 kein speicher", rc != 0 and "ERROR doc 4" in out, out)
+
+# 19: Zeilenumbruch wird ein Absatzende, in Tabellen Leerzeichen; Euro
+p = os.path.join(HERE, "t19.docx")
+docx(p, '<w:p><w:r><w:t>eins</w:t><w:br/><w:t>zwei \u20ac</w:t></w:r></w:p>'
+        '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>a</w:t><w:br/><w:t>b</w:t></w:r></w:p></w:tc></w:tr></w:tbl>')
+rc, out = run(p)
+check("t19 umbruch+euro", "<0D>" in out and "zwei <DB>" in out and "<0A>" not in out, out)
+
+# 20: Regression LinkGraphicsIntoTransfer: MemReAlloc liefert ein
+# Handle, keine Adresse (Absturz ab etwa vier Bildern). Nur als
+# Quelltext-Waechter pruefbar.
+goc = open(os.path.join(HERE, "..", "imptproc.goc")).read()
+check("t20 memrealloc", "MemDeref(mh)" in goc
+      and "ttbh = (TextTransferBlockHeader *)\n                MemReAlloc" not in goc, "")
+
 print("FEHLER:", len(fails))
 sys.exit(1 if fails else 0)

@@ -153,3 +153,10 @@ vorhanden), Testdateien nach `DOCUMENT`, per Basebox starten
 `53cb9ad08ee4776c86b6c8ce3cab786324ce35b9a7dd784da6e79eac66cf7dc8`.
 GeoWrite-Test mit `TEST11.DOC` bestanden (Screenshots
 `shots/82`–`83`), Host-Tests 36/36.
+
+## Nachtrag 25.12.2026: DOC-Leser
+
+Neues Modul `olddoc.goc` (bindet `docold.c` ein). Im Makefile
+ergänzen: `SRCS` um `olddoc.goc`, `OBJS` um `olddoc.obj`; außerdem
+`docold.c`, `docold.h` und `olddoc.goc` mit in den Baum kopieren.
+Host-Test: `gcc -o tests/hosttest tests/hosttest.c docxscan.c docold.c -lz`

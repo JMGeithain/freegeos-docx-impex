@@ -7,8 +7,50 @@
 #include <string.h>
 #include <zlib.h>
 #include "../docxscan.h"
+#include "../docold.h"
 
 static unsigned char *fileData; static long fileLen;
+
+/* Dateizugriff und Speicher fuer docold.c (altes DOC-Format) */
+int DocHostRead(unsigned long pos, void *buf, int n)
+{
+    if (n <= 0 || pos >= (unsigned long)fileLen) return 0;
+    if (n > fileLen - (long)pos) n = (int)(fileLen - (long)pos);
+    memcpy(buf, fileData + pos, n);
+    return n;
+}
+static void *docBlock;
+void *DocHostAlloc(unsigned size)
+{
+    if (getenv("DOCOLD_NOMEM")) return 0;
+    return docBlock = malloc(size);
+}
+void DocHostFree(void) { free(docBlock); docBlock = 0; }
+
+/* Altes DOC-Format wie in imptproc.goc: oeffnen, Bild-Vorscan,
+ * Bilddaten pruefen, Hauptlauf */
+static int runOld(void)
+{
+    static unsigned char b[1024]; int rc, i, n;
+    rc = DocOldOpen(1); DocOldClose();
+    printf("PROBE=%d\n", rc);
+    rc = DocOldOpen(0);
+    if (rc) { printf("ERROR doc %d\n", rc); DocOldClose(); return 1; }
+    printf("PRESCAN\n"); DocOldScan(1);
+    for (i = 0; DocOldImageKind(i); i++) {
+        unsigned long len = 0, sum = 0; int k, head = 0;
+        while ((n = DocOldImageRead(i, len, b, sizeof(b))) > 0) {
+            if (!len) head = b[0] << 8 | b[1];
+            for (k = 0; k < n; k++) sum += b[k];
+            len += n;
+        }
+        printf("PIC %d kind=%d len=%lu head=%04X\n", i, DocOldImageKind(i), len, head);
+    }
+    printf("MAIN\n"); DocOldScan(0);
+    DocOldClose();
+    printf("RC=0\n");
+    return 0;
+}
 
 /* ZIP: End-of-Central-Directory suchen, Eintrag finden. */
 static int findEntry(const char *name, long *off, long *compSize, int *method)
@@ -136,6 +178,7 @@ int main(int argc, char **argv)
     fileData = malloc(fileLen ? fileLen : 1);
     if (fread(fileData, 1, fileLen, f) != (size_t)fileLen) return 1;
     fclose(f);
+    if (fileLen > 4 && !memcmp(fileData, "\xD0\xCF\x11\xE0", 4)) return runOld();
     if (fileLen < 4 || memcmp(fileData, "PK\x03\x04", 4)) { printf("ERROR not-zip\n"); return 1; }
     { long o, c; int m;
       if (!findEntry("word/document.xml", &o, &c, &m)) { printf("ERROR no-document-xml\n"); return 1; } }

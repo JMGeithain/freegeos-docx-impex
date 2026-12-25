@@ -313,3 +313,35 @@ Host-Tests 52/52. In GeoWrite geprüft (FreeGEOS CI-latest in DOSBox,
 (`shots/90-farben.png`). Die EC-Fassung ist gebaut, aber nicht
 in GeoWrite getestet. Die benötigten Library-Protokolle sind
 dieselben wie am 15.12.2026.
+
+## Stand 25.12.2026: altes DOC-Format
+
+`docold.c` liest Word 97 bis 2003: Text, fett/kursiv/unterstrichen,
+Schriftgröße und -farbe, Formatvorlagen, Ausrichtung, Listen,
+Tabellen (wie bei DOCX als Zeilen mit Tabstopps), PNG- und
+JPEG-Bilder. Hervorgegangen aus dem Word-Import für GeoWorks 1.
+Nicht übernommen werden Kopf-/Fußzeilen, Fußnoten, Textfelder,
+Schriftart, EMF/WMF-Bilder und mehrstufige Nummern wie „1.2“.
+
+Dabei behoben (auch für DOCX):
+
+- Absturz (KR-09) ab etwa vier Bildern: `MemReAlloc` liefert ein
+  Handle, der Code benutzte es als Adresse.
+- „Document too big“ bei mehreren großen JPEG-Bildern: Sie werden
+  beim Einlesen auf das Doppelte der Anzeigegröße verkleinert.
+- Graustufen-JPEGs fehlten, JPEGs über 1200 Punkte Breite hatten
+  falsche Farben.
+- Listen waren in der ersten Zeile nicht eingerückt.
+- Zeilenumbrüche im Absatz gingen verloren, „€“ wurde „?“.
+
+`docx.lib` 33.372 Byte, SHA256
+`77845b00a9e86b2f850b76cbe3202a00605bda536c5895cb1a6e74ff1d84e83f`;
+`docxec.lib` 49.296 Byte, SHA256
+`13415845baa9be27b9c0e2457432f633ba9223fc3247a154f8089473f2e7fdf1`.
+Host-Tests 66/66. Leser zusätzlich mit den 159 DOC-Testdateien von
+Apache POI (139 gelesen, übrige abgelehnt) und 1500 absichtlich
+beschädigten Dateien geprüft: kein Absturz. In GeoWrite geprüft
+(FreeGEOS CI-latest, DOSBox, 64K-Farben), auch mit der EC-Fassung;
+die letzten beiden Korrekturen (Umbruch, Euro) nur mit der normalen
+(`shots/91-altes-doc.png`).
+

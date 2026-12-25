@@ -1,0 +1,14 @@
+/* DOCX-Import fuer GeoWrite (FreeGEOS) - Leser fuer das alte
+ * DOC-Format als eigenes Code-Segment.
+ * Lizenz: Apache 2.0.
+ *
+ * Leseanleitung: Die Arbeit macht docold.c (portabel, auch am PC
+ * testbar). Diese Datei bindet es nur ein, damit daraus ein eigenes
+ * Modul mit eigenem Segment (olddoc_TEXT) wird. GEOS laedt Segmente
+ * einzeln: Ein DOCX-Import braucht diesen Teil nicht und belegt
+ * dann auch keinen Speicher dafuer. Direkte Aufrufe zwischen den
+ * Modulen sind unproblematisch, nur Funktionszeiger nicht (siehe
+ * docxscan.h).
+ */
+@include <stdapp.goh>
+#include "docold.c"

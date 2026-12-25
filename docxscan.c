@@ -139,6 +139,7 @@ unsigned char DocxUnicodeToGeos(unsigned long cp)
         {0x201A,0xE2},{0x201C,0xD2},{0x201D,0xD3},{0x201E,0xE3},
         {0x2020,0xA0},{0x2021,0xE0},{0x2022,0xA5},{0x2026,0xC9},
         {0x2030,0xE4},{0x2039,0xDC},{0x203A,0xDD},{0x2122,0xAA},
+        {0x20AC,0xDB},   /* Euro = C_EURO_CHAR in char.def */
     };
 /* Ab hier die eigentliche Zuordnung: erst der schnelle Weg
  * fuer ASCII (0x20..0x7E) und Tab/CR/LF, dann die Tabelle.
@@ -369,14 +370,25 @@ void styleColor(unsigned long id, DocxColor *col)
     }
 }
 
-/* Farbwert aus w:color w:val lesen: "auto" oder sechs
- * Hexziffern RRGGBB. Alles andere laesst col unveraendert.
+/* Farbe eintragen (auch fuer docold.c).
  * Zwei Farben werden als "automatisch" behandelt:
  * - Schwarz: ist die Standardfarbe von GeoWrite, so entstehen
  *   keine unnoetigen Zeichenformate.
  * - (Fast) Weiss: steht in Word auf dunklem Grund, z. B. in
  *   Tabellenkoepfen. Den Grund uebernimmt der Import nicht, der
  *   Text waere auf weissem Papier unsichtbar.
+ */
+void DocxSetColor(DocxColor *col, int red, int green, int blue)
+{
+    col->red = (unsigned char)red; col->green = (unsigned char)green;
+    col->blue = (unsigned char)blue;
+    col->state = DOCX_COLOR_RGB;
+    if ((!red && !green && !blue) || (red > 240 && green > 240 && blue > 240))
+        col->state = DOCX_COLOR_AUTO;
+}
+
+/* Farbwert aus w:color w:val lesen: "auto" oder sechs
+ * Hexziffern RRGGBB. Alles andere laesst col unveraendert.
  */
 void parseColor(const char *val, DocxColor *col)
 {
@@ -392,11 +404,7 @@ void parseColor(const char *val, DocxColor *col)
         rgb[i / 2] = (unsigned char)(rgb[i / 2] * 16 + d);
     }
     if (val[6]) return;
-    col->red = rgb[0]; col->green = rgb[1]; col->blue = rgb[2];
-    col->state = DOCX_COLOR_RGB;
-    if ((!rgb[0] && !rgb[1] && !rgb[2]) ||
-        (rgb[0] > 240 && rgb[1] > 240 && rgb[2] > 240))
-        col->state = DOCX_COLOR_AUTO;
+    DocxSetColor(col, rgb[0], rgb[1], rgb[2]);
 }
 
 /* ---------- Scanner ---------- */
@@ -702,6 +710,40 @@ int boolVal(const char *tag)  /* w:b / w:b w:val="false" */
     return strcmp(buf, "false") && strcmp(buf, "0") && strcmp(buf, "off");
 }
 
+/* Tabstopps berechnen: Die Position der Spaltengrenze ist
+ * die Summe der Breiten davor, von Twips in Punkt geteilt.
+ * Ist die Tabelle breiter als die Satzbreite (468 pt),
+ * werden alle Positionen proportional gestaucht, damit die
+ * letzte Spalte noch auf die Seite passt. Mindestabstand
+ * 6 pt je Spalte und hoechstens bis 12 pt vor dem rechten
+ * Rand, damit schmale/kaputte Angaben keine unbrauchbaren
+ * Tabstopps geben; diese Grenzwerte sind Erfahrungswerte.
+ * Nur streng wachsende Positionen werden uebernommen, weil
+ * GeoWrite Tabstopps in aufsteigender Reihenfolge erwartet.
+ * cum laeuft als Summe der bisherigen Breiten mit; beachte,
+ * dass es erst nach der Positionsberechnung erhoeht wird,
+ * posTwips also die Grenze hinter Spalte i ist.
+ */
+void DocxSetTabs(DocxParaAttr *para, const int *widths, int n)
+{
+    long total = 0, cum = 0; int i;
+    for (i = 0; i < n; i++) total += widths[i];
+    if (n >= 2 && total > 0) {
+        for (i = 0; i < n - 1 && para->tabCount < DOCX_MAX_TABS; i++) {
+            long posTwips = cum + widths[i];
+            long posPt = posTwips / 20;
+            if (total / 20 > DOCX_TEXT_WIDTH_PT)
+                posPt = posPt * DOCX_TEXT_WIDTH_PT / (total / 20);
+            if (posPt < 6) posPt = 6 * (i + 1);
+            if (posPt > DOCX_TEXT_WIDTH_PT - 12)
+                posPt = DOCX_TEXT_WIDTH_PT - 12;
+            if (para->tabCount == 0 || posPt > para->tabPos[para->tabCount - 1])
+                para->tabPos[para->tabCount++] = (int)posPt;
+            cum += widths[i];
+        }
+    }
+}
+
 /* Tabellenzeile als Absatz melden (beim ersten Inhalt), Tabstopps
  * aus tblGrid bzw. tcW der ersten Zeile, auf Textbreite skaliert. */
 /* Zweck: die aktuelle Tabellenzeile als Absatz an den Host
@@ -721,7 +763,7 @@ int boolVal(const char *tag)  /* w:b / w:b w:val="false" */
  */
 void ensureRowPara(Scanner *s)
 {
-    DocxParaAttr pa; int i, n, total = 0, cum = 0;
+    DocxParaAttr pa; int n;
     int *widths;
     if (s->rowStarted || s->imagesOnly) return;
     s->rowStarted = 1;
@@ -738,35 +780,7 @@ void ensureRowPara(Scanner *s)
  */
     if (s->gridCount >= 2) { widths = s->gridCols; n = s->gridCount; }
     else { widths = s->cellWidths; n = s->cellWidthCount; }
-    for (i = 0; i < n; i++) total += widths[i];
-/* Tabstopps berechnen: Die Position der Spaltengrenze ist
- * die Summe der Breiten davor, von Twips in Punkt geteilt.
- * Ist die Tabelle breiter als die Satzbreite (468 pt),
- * werden alle Positionen proportional gestaucht, damit die
- * letzte Spalte noch auf die Seite passt. Mindestabstand
- * 6 pt je Spalte und hoechstens bis 12 pt vor dem rechten
- * Rand, damit schmale/kaputte Angaben keine unbrauchbaren
- * Tabstopps geben; diese Grenzwerte sind Erfahrungswerte.
- * Nur streng wachsende Positionen werden uebernommen, weil
- * GeoWrite Tabstopps in aufsteigender Reihenfolge erwartet.
- * cum laeuft als Summe der bisherigen Breiten mit; beachte,
- * dass es erst nach der Positionsberechnung erhoeht wird,
- * posTwips also die Grenze hinter Spalte i ist.
- */
-    if (n >= 2 && total > 0) {
-        for (i = 0; i < n - 1 && pa.tabCount < DOCX_MAX_TABS; i++) {
-            long posTwips = cum + widths[i];
-            long posPt = posTwips / 20;
-            if (total / 20 > DOCX_TEXT_WIDTH_PT)
-                posPt = posPt * DOCX_TEXT_WIDTH_PT / (total / 20);
-            if (posPt < 6) posPt = 6 * (i + 1);
-            if (posPt > DOCX_TEXT_WIDTH_PT - 12)
-                posPt = DOCX_TEXT_WIDTH_PT - 12;
-            if (pa.tabCount == 0 || posPt > pa.tabPos[pa.tabCount - 1])
-                pa.tabPos[pa.tabCount++] = (int)posPt;
-            cum += widths[i];
-        }
-    }
+    DocxSetTabs(&pa, widths, n);
     DocxHostParaBegin(&pa);
 }
 
@@ -1277,8 +1291,10 @@ void handleTag(Scanner *s, char *tag)
      * Absatz-Eigenschaften definiert nur Tabstopps und darf keine
      * Tab-Zeichen erzeugen (Word/LibreOffice schreiben das bei
      * Listen so). */
-/* Tab und Zeilenumbruch im Lauftext werden die Zeichen
- * '\t' bzw. '\n' im Textpuffer. Die prDepth-Pruefung ist
+/* Tab im Lauftext wird das Zeichen '\t' im Textpuffer, ein
+ * Zeilenumbruch '\r': GeoWrite kennt keinen Umbruch innerhalb
+ * eines Absatzes, '\n' zeigte es gar nicht an. In Tabellen waere
+ * damit die Zeile zerrissen, dort wird er ein Leerzeichen. Die prDepth-Pruefung ist
  * wichtig: In den Absatz-Eigenschaften definiert
  * <w:tabs><w:tab .../></w:tabs> nur Tabstopps und darf kein
  * Tab-Zeichen erzeugen (Word/LibreOffice schreiben das bei
@@ -1288,7 +1304,7 @@ void handleTag(Scanner *s, char *tag)
         emitGeos(s, '\t');
     else if (!endTag && s->prDepth == 0 &&
              (!strcmp(name, "br") || !strcmp(name, "cr")))
-        emitGeos(s, '\n');
+        emitGeos(s, s->tableDepth > 0 ? ' ' : '\r');
 /* Ausrichtung aus w:jc: center/right/end/both werden auf die
  * DOCX_JUST_...-Werte abgebildet, alles andere (left, start,
  * distribute ...) bleibt linksbuendig. Nach jeder Aenderung
