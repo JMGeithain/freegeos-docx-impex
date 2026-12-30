@@ -41,7 +41,7 @@ von Hand das Format „Microsoft Word (DOC)“ wählen.
 - Große Dokumente stromweise (document.xml wird nie komplett geladen)
 - Dateierkennung über ZIP-Signatur + `word/document.xml`
   (ODT und andere ZIPs werden abgelehnt)
-- Nur Import; Export meldet sauber „nicht unterstützt“
+- Export: siehe „Stand 30.12.2026“
 
 Nicht enthalten: Formatvorlagen aus styles.xml (außer der
 Schriftfarbe), Hintergrund- und Markierungsfarben, Fußnoten,
@@ -57,7 +57,7 @@ Zelle gefaltet, mehrere Zellabsätze mit Leerzeichen verbunden.
 | `docx.gp` | Library-Definition (Token TLTX, Exporte) |
 | `manager.asm` | INIT/InfoResource „Microsoft Word (DOCX)“ / „*.docx“, nur Import |
 | `imptproc.goc` | GetFormat + ImportProcedure, MiniZip-Anbindung, Textobjekt-Senke |
-| `exptproc.goc` | Export-Stub (Fehler „nicht unterstützt“) |
+| `exptproc.goc` | Export, siehe „Stand 30.12.2026“ |
 | `docxscan.c/.h` | Portabler Streaming-Scanner für document.xml + Zeichensatz |
 | `docold.c/.h`, `olddoc.goc` | Leser für das alte DOC-Format (portabel) und sein eigenes Code-Segment |
 | `local.mk` | Build-Einbindung wie beim RTF-Translator |
@@ -163,3 +163,46 @@ als frei bestätigen.
 Alle Quelldateien sind ausführlich auf Deutsch kommentiert: Jede
 größere Datei beginnt mit einer Leseanleitung, und die einzelnen
 Programmierschritte sind verständlich erklärt.
+
+## Stand 30.12.2026: Export
+
+GeoWrite: Datei > Anderes > Dokument exportieren, Format „Microsoft Word (DOCX)“.
+
+**Dateiname:** Unter DOS sind nur drei Zeichen Endung erlaubt, Impex
+lehnt `.DOCX` ab. Die Datei heißt deshalb `NAME.DOC`, ihr Inhalt ist
+DOCX. Am PC am besten in `.docx` umbenennen.
+
+Übernommen werden Text, Schrift (URW/Nimbus Roman, Sans, Mono und
+Symbol unter dem PC-Namen, z. B. Times New Roman), Größe, Schnitte,
+Farbe, Laufweite, Zeichenbreite, Ausrichtung, Einzüge, Abstände, Zeilenhöhe,
+Tabstopps, Rahmen, Hintergrund, Spalten- und Seitenumbrüche,
+Seitenformat, Felder (Seitenzahl, Datum) und Bilder im Text als PNG.
+
+Nicht übernommen werden Kopf- und Fußzeilen sowie frei platzierte
+Grafik und Textrahmen: GeoWrite übergibt sie beim Export nicht.
+Das PC-Programm [gw2doc](https://github.com/JMGeithain/gw2doc) liest das
+Dokument selbst und übernimmt sie.
+Außerdem fehlen Namen der Formatvorlagen, Hyperlinks und abweichende
+Seitenformate späterer Abschnitte.
+
+| Datei | Zweck |
+|---|---|
+| `exptproc.goc` | Impex-Anbindung: liest das Transfer Item, schreibt ZIP und PNG |
+| `gwexp.c/.h` | portabler Kern: läuft durch den Text |
+| `gwdocx.c` | schreibt DOCX |
+| `gwutil.c` | Schriftnamen, Farbraster, Zeichensatz |
+
+Der Kern ist derselbe wie im PC-Programm `gw2doc`; die Teile unter
+`GW_SHAPES` gelten nur dort.
+
+`docx.lib` 49944 Byte, SHA256
+`68bcb52cad15667371b847a9519f8eac8b1f8ef6167d445ec6e7c1b9fff01a9f`;
+`docxec.lib` 71816 Byte, SHA256
+`4d912c8a8c74378840d271640694b2b9419ff6f2217879aadb8b969c4109be5e`.
+
+Geprüft in GeoWrite (FreeGEOS CI-latest vom 30.12.2026, DOSBox):
+Import von `t11-lo.docx`, Export als DOCX und ODT, Ansicht in
+LibreOffice; Vorlage „Report – Formal“ exportiert und mit `gw2doc`
+verglichen (DOCX: Text und Formate gleich); DOCX wieder eingelesen. Die
+EC-Fassung ist gebaut, aber nicht getestet. In Microsoft Word selbst
+wurde nicht geprüft.

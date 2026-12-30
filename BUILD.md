@@ -160,3 +160,15 @@ Neues Modul `olddoc.goc` (bindet `docold.c` ein). Im Makefile
 ergänzen: `SRCS` um `olddoc.goc`, `OBJS` um `olddoc.obj`; außerdem
 `docold.c`, `docold.h` und `olddoc.goc` mit in den Baum kopieren.
 Host-Test: `gcc -o tests/hosttest tests/hosttest.c docxscan.c docold.c -lz`
+
+## Nachtrag 30.12.2026: Export
+
+- Zusätzlich in den Baum kopieren: `gwexp.c`, `gwexp.h`, `gwutil.c`,
+  `gwdocx.c`. `exptproc.goc` bindet sie ein. `mkmf` nimmt alle `*.c` ins
+  Makefile auf; dort nur `*.goc` und `manager.asm` stehen lassen,
+  sonst meldet glue doppelte Symbole.
+- glue findet `static`-Funktionen nicht, darum das Makro `GWFN`.
+- Lange feste Texte liegen über `GWCONST` im Code-Segment, damit
+  dgroup klein bleibt.
+- Die 32-Bit-Werkzeuge von OpenWatcom laufen auf einem normalen
+  x86-64-Linux direkt, ohne `qemu-i386`.
