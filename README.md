@@ -196,9 +196,9 @@ Der Kern ist derselbe wie im PC-Programm `gw2doc`; die Teile unter
 `GW_SHAPES` gelten nur dort.
 
 `docx.lib` 49944 Byte, SHA256
-`68bcb52cad15667371b847a9519f8eac8b1f8ef6167d445ec6e7c1b9fff01a9f`;
+`7c4807d673928fb30441de4725e60674bab478cd0a9ecb0227051fba993b0ba4`;
 `docxec.lib` 71816 Byte, SHA256
-`4d912c8a8c74378840d271640694b2b9419ff6f2217879aadb8b969c4109be5e`.
+`1b21722bf142f65d976a8ab006902319b634486135eb29d4376e57ab077583b7`.
 
 Geprüft in GeoWrite (FreeGEOS CI-latest vom 30.12.2026, DOSBox):
 Import von `t11-lo.docx`, Export als DOCX und ODT, Ansicht in

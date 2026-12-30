@@ -17,10 +17,9 @@
  * Bilder in EMU, 12700 je Punkt.
  */
 
-#define TW(v) ((long)(v) * 5 / 2)       /* 1/8 Punkt -> Twips */
+#define TW(v) ((long)(v) * 5 / 2) /* 1/8 Punkt -> Twips */
 
-GWCONST xmlHead[] =
-    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n";
+GWCONST xmlHead[] = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n";
 GWCONST docNs[] =
     " xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
     " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\""
@@ -55,207 +54,266 @@ GWCONST stylesXml[] =
     "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\">"
     "<w:name w:val=\"Normal\"/><w:qFormat/></w:style></w:styles>";
 
-GWFN void BeImageName(char *out, unsigned n)
+/* Name des Bildes imageNo im ZIP, z. B. word/media/image1.png */
+GWFN void BeImageName(char *out, unsigned imageNo)
 {
     GWCONST base[] = "word/media/image";
-    int i;
-    for (i = 0; base[i]; i++) out[i] = base[i];
-    if (n > 99) out[i++] = (char)('0' + n / 100);
-    if (n > 9)  out[i++] = (char)('0' + n / 10 % 10);
-    out[i++] = (char)('0' + n % 10);
-    out[i++] = '.'; out[i++] = 'p'; out[i++] = 'n'; out[i++] = 'g';
-    out[i] = 0;
+    int length;
+    for (length = 0; base[length]; length++) out[length] = base[length];
+    if (imageNo > 99) out[length++] = (char)('0' + imageNo / 100);
+    if (imageNo > 9) out[length++] = (char)('0' + imageNo / 10 % 10);
+    out[length++] = (char)('0' + imageNo % 10);
+    out[length++] = '.';
+    out[length++] = 'p';
+    out[length++] = 'n';
+    out[length++] = 'g';
+    out[length] = 0;
 }
 
 /* <w:name w:val="zahl"/> */
-GWFN void Val(const char *name, long v)
+GWFN void PutValueTag(const char *tagName, long value)
 {
-    Puts("<w:"); Puts(name); AttrNum("w:val", v); Puts("/>");
+    PutText("<w:");
+    PutText(tagName);
+    PutAttrNumber("w:val", value);
+    PutText("/>");
 }
 
-/* Zeichenformat gw->ch als w:rPr */
-GWFN void RunProps(void)
+/* Zeichenformat state->charFormat als w:rPr */
+GWFN void PutRunProps(void)
 {
-    const GwChar *c = &gw->ch;
-    Puts("<w:rPr><w:rFonts w:ascii=\""); Esc(c->font);
-    Puts("\" w:hAnsi=\""); Esc(c->font);
-    Puts("\" w:cs=\""); Esc(c->font); Puts("\"/>");
-    if (c->flags & GWC_BOLD)     Puts("<w:b/>");
-    if (c->flags & GWC_ITALIC)   Puts("<w:i/>");
-    if (c->flags & GWC_ALLCAP)   Puts("<w:caps/>");
-    if (c->flags & GWC_SMALLCAP) Puts("<w:smallCaps/>");
-    if (c->flags & GWC_STRIKE)   Puts("<w:strike/>");
-    if (c->flags & GWC_OUTLINE)  Puts("<w:outline/>");
-    if (c->flags & GWC_HIDDEN)   Puts("<w:vanish/>");
-    Puts("<w:color w:val=\""); PutColor(&c->color); Puts("\"/>");
-    if (c->spacing) Val("spacing", c->spacing);
-    if (c->width && c->width != 100) Val("w", c->width);
-    Val("sz", c->halfPoints);
-    Val("szCs", c->halfPoints);
-    if (c->flags & GWC_UNDERLINE) Puts("<w:u w:val=\"single\"/>");
-    if (c->flags & GWC_BOXED)
-        Puts("<w:bdr w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>");
-    if (c->flags & GWC_BG) {
-        Puts("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
-        PutColor(&c->bg); Puts("\"/>");
+    const GwChar *format = &state->charFormat;
+    PutText("<w:rPr><w:rFonts w:ascii=\"");
+    PutEscaped(format->font);
+    PutText("\" w:hAnsi=\"");
+    PutEscaped(format->font);
+    PutText("\" w:cs=\"");
+    PutEscaped(format->font);
+    PutText("\"/>");
+    if (format->flags & GWC_BOLD) PutText("<w:b/>");
+    if (format->flags & GWC_ITALIC) PutText("<w:i/>");
+    if (format->flags & GWC_ALLCAP) PutText("<w:caps/>");
+    if (format->flags & GWC_SMALLCAP) PutText("<w:smallCaps/>");
+    if (format->flags & GWC_STRIKE) PutText("<w:strike/>");
+    if (format->flags & GWC_OUTLINE) PutText("<w:outline/>");
+    if (format->flags & GWC_HIDDEN) PutText("<w:vanish/>");
+    PutText("<w:color w:val=\"");
+    PutColor(&format->color);
+    PutText("\"/>");
+    if (format->spacing) PutValueTag("spacing", format->spacing);
+    if (format->widthPercent && format->widthPercent != 100)
+        PutValueTag("w", format->widthPercent);
+    PutValueTag("sz", format->halfPoints);
+    PutValueTag("szCs", format->halfPoints);
+    if (format->flags & GWC_UNDERLINE) PutText("<w:u w:val=\"single\"/>");
+    if (format->flags & GWC_BOXED)
+        PutText("<w:bdr w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>");
+    if (format->flags & GWC_BG) {
+        PutText("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
+        PutColor(&format->background);
+        PutText("\"/>");
     }
-    if (c->flags & GWC_SUPER)    Puts("<w:vertAlign w:val=\"superscript\"/>");
-    else if (c->flags & GWC_SUB) Puts("<w:vertAlign w:val=\"subscript\"/>");
-    Puts("</w:rPr>");
+    if (format->flags & GWC_SUPER)
+        PutText("<w:vertAlign w:val=\"superscript\"/>");
+    else if (format->flags & GWC_SUB)
+        PutText("<w:vertAlign w:val=\"subscript\"/>");
+    PutText("</w:rPr>");
 }
 
 /* eine Kante des Absatzrahmens; w:sz zaehlt in 1/8 Punkt */
-GWFN void Border(const char *side)
+GWFN void PutBorder(const char *side)
 {
-    const GwPara *p = &gw->pa;
-    int sz = p->borderWidth;
-    Puts("<w:"); Puts(side);
-    Puts(p->border & GWB_DOUBLE ? " w:val=\"double\"" : " w:val=\"single\"");
-    if (sz < 2) sz = 2;
-    AttrNum("w:sz", sz);
-    AttrNum("w:space", p->borderSpace / 8);
-    Puts(" w:color=\""); PutColor(&p->borderColor); Puts("\"/>");
+    const GwPara *para = &state->paraFormat;
+    int width = para->borderWidth;
+    PutText("<w:");
+    PutText(side);
+    PutText(para->border & GWB_DOUBLE ? " w:val=\"double\"" : " w:val=\"single\"");
+    if (width < 2) width = 2;
+    PutAttrNumber("w:sz", width);
+    PutAttrNumber("w:space", para->borderSpace / 8);
+    PutText(" w:color=\"");
+    PutColor(&para->borderColor);
+    PutText("\"/>");
 }
 
-GWFN void BeParaStart(unsigned index, gwWord pa, gwWord ch, int brk)
+/* Absatz beginnen: Umbruch, Absatzformat, Format der Absatzmarke. Die
+ * Reihenfolge der Elemente in w:pPr schreibt der Standard vor. */
+GWFN void BeParaStart(unsigned styleIndex, gwWord paraToken, gwWord charToken,
+                      int breakBefore)
 {
-    GwPara *p = &gw->pa;
-    int i;
-    (void)index;
-    GwHostPara(pa, p);
-    Puts("<w:p><w:pPr>");
-    if (p->flags & GWP_KEEPNEXT) Puts("<w:keepNext/>");
-    if (p->flags & GWP_KEEPTOG)  Puts("<w:keepLines/>");
-    if (brk) p->top = 0;
-    if (brk >= BRK_FIRST) brk = BRK_NONE;
+    GwPara *para = &state->paraFormat;
+    int tabNo;
+    (void)styleIndex;
+    GwHostPara(paraToken, para);
+    PutText("<w:p><w:pPr>");
+    if (para->flags & GWP_KEEPNEXT) PutText("<w:keepNext/>");
+    if (para->flags & GWP_KEEPTOG) PutText("<w:keepLines/>");
+    if (breakBefore) para->spaceAbove = 0;
+    if (breakBefore >= BRK_FIRST) breakBefore = BRK_NONE;
     /* Umbruch: bei nur einer Spalte ist jeder Umbruch ein Seitenwechsel */
-    if (!brk && (p->flags & GWP_COLBREAK)) brk = BRK_COL;
-    if (brk == BRK_COL && gw->page.cols < 2) brk = BRK_PAGE;
-    if (gw->part != GW_BODY) brk = BRK_NONE;
-    if (brk == BRK_PAGE) Puts("<w:pageBreakBefore/>");
-    if (p->border & 0x0f) {
-        Puts("<w:pBdr>");
-        if (p->border & GWB_TOP)    Border("top");
-        if (p->border & GWB_LEFT)   Border("left");
-        if (p->border & GWB_BOTTOM) Border("bottom");
-        if (p->border & GWB_RIGHT)  Border("right");
-        if (p->border & GWB_INNER)  Border("between");
-        Puts("</w:pBdr>");
+    if (!breakBefore && (para->flags & GWP_COLBREAK)) breakBefore = BRK_COL;
+    if (breakBefore == BRK_COL && state->page.columns < 2) breakBefore = BRK_PAGE;
+    if (state->part != GW_BODY) breakBefore = BRK_NONE;
+    if (breakBefore == BRK_PAGE) PutText("<w:pageBreakBefore/>");
+    if (para->border & 0x0f) {
+        PutText("<w:pBdr>");
+        if (para->border & GWB_TOP) PutBorder("top");
+        if (para->border & GWB_LEFT) PutBorder("left");
+        if (para->border & GWB_BOTTOM) PutBorder("bottom");
+        if (para->border & GWB_RIGHT) PutBorder("right");
+        if (para->border & GWB_INNER) PutBorder("between");
+        PutText("</w:pBdr>");
     }
-    if (p->flags & GWP_BG) {
-        Puts("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
-        PutColor(&p->bg); Puts("\"/>");
+    if (para->flags & GWP_BG) {
+        PutText("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
+        PutColor(&para->background);
+        PutText("\"/>");
     }
-    if (p->tabCount) {
-        Puts("<w:tabs>");
-        for (i = 0; i < p->tabCount; i++) {
-            const GwTab *t = &p->tabs[i];
-            Puts("<w:tab w:val=\"");
-            Puts(t->type == 1 ? "center" : t->type == 2 ? "right" :
-                 t->type == 3 ? "decimal" : "left");
-            Putc('"');
-            if (t->leader)
-                Puts(t->leader == 2 ? " w:leader=\"underscore\"" : " w:leader=\"dot\"");
-            AttrNum("w:pos", TW(t->pos));
-            Puts("/>");
+    if (para->tabCount) {
+        PutText("<w:tabs>");
+        for (tabNo = 0; tabNo < para->tabCount; tabNo++) {
+            const GwTab *tab = &para->tabs[tabNo];
+            PutText("<w:tab w:val=\"");
+            PutText(tab->type == 1   ? "center"
+                    : tab->type == 2 ? "right"
+                    : tab->type == 3 ? "decimal"
+                                     : "left");
+            PutChar('"');
+            if (tab->leader)
+                PutText(tab->leader == 2 ? " w:leader=\"underscore\""
+                                         : " w:leader=\"dot\"");
+            PutAttrNumber("w:pos", TW(tab->position));
+            PutText("/>");
         }
-        Puts("</w:tabs>");
+        PutText("</w:tabs>");
     }
-    Puts("<w:spacing");
-    AttrNum("w:before", TW(p->top));
-    AttrNum("w:after", TW(p->bottom));
-    if (p->leading) {
-        AttrNum("w:line", TW(p->leading));
-        Puts(" w:lineRule=\"exact\"");
+    PutText("<w:spacing");
+    PutAttrNumber("w:before", TW(para->spaceAbove));
+    PutAttrNumber("w:after", TW(para->spaceBelow));
+    if (para->lineHeight) {
+        PutAttrNumber("w:line", TW(para->lineHeight));
+        PutText(" w:lineRule=\"exact\"");
     } else {
-        AttrNum("w:line", (long)p->lineSpacing * 240 / 256);
-        Puts(" w:lineRule=\"auto\"");
+        PutAttrNumber("w:line", (long)para->lineSpacing * 240 / 256);
+        PutText(" w:lineRule=\"auto\"");
     }
-    Puts("/><w:ind");
-    AttrNum("w:left", TW(p->left));
-    AttrNum("w:right", TW(p->right));
-    if (p->first >= p->left) AttrNum("w:firstLine", TW(p->first) - TW(p->left));
-    else                     AttrNum("w:hanging", TW(p->left) - TW(p->first));
-    Puts("/><w:jc w:val=\"");
-    Puts(p->just == 1 ? "right" : p->just == 2 ? "center" :
-         p->just == 3 ? "both" : "left");
-    Puts("\"/>");
+    PutText("/><w:ind");
+    PutAttrNumber("w:left", TW(para->leftMargin));
+    PutAttrNumber("w:right", TW(para->rightMargin));
+    if (para->firstLine >= para->leftMargin)
+        PutAttrNumber("w:firstLine", TW(para->firstLine) - TW(para->leftMargin));
+    else
+        PutAttrNumber("w:hanging", TW(para->leftMargin) - TW(para->firstLine));
+    PutText("/><w:jc w:val=\"");
+    PutText(para->justify == 1   ? "right"
+            : para->justify == 2 ? "center"
+            : para->justify == 3 ? "both"
+                                 : "left");
+    PutText("\"/>");
     /* Format der Absatzmarke: gibt leeren Absaetzen ihre Hoehe */
-    LoadChar(ch);
-    RunProps();
-    Puts("</w:pPr>");
-    if (brk == BRK_COL) Puts("<w:r><w:br w:type=\"column\"/></w:r>");
+    LoadCharFormat(charToken);
+    PutRunProps();
+    PutText("</w:pPr>");
+    if (breakBefore == BRK_COL) PutText("<w:r><w:br w:type=\"column\"/></w:r>");
 }
-GWFN void BeParaEnd(void) { Puts("</w:p>"); }
+
+/* Absatz beenden */
+GWFN void BeParaEnd(void) { PutText("</w:p>"); }
 
 /* Ein Textlauf: w:r mit Format und w:t. Tab, Umbruch und Bild stehen
  * in w:r neben w:t; dafuer wird w:t kurz geschlossen. */
-GWFN void BeRunStart(unsigned index)
+GWFN void BeRunStart(unsigned styleIndex)
 {
-    (void)index;
-    Puts("<w:r>");
-    RunProps();
-    Puts("<w:t xml:space=\"preserve\">");
+    (void)styleIndex;
+    PutText("<w:r>");
+    PutRunProps();
+    PutText("<w:t xml:space=\"preserve\">");
 }
-GWFN void BeRunEnd(void) { Puts("</w:t></w:r>"); }
-GWFN void Between(const char *s)
+
+/* Textlauf beenden */
+GWFN void BeRunEnd(void) { PutText("</w:t></w:r>"); }
+
+/* xml neben den Text setzen: w:t schliessen und danach neu oeffnen */
+GWFN void PutBetweenText(const char *xml)
 {
-    Puts("</w:t>"); Puts(s); Puts("<w:t xml:space=\"preserve\">");
+    PutText("</w:t>");
+    PutText(xml);
+    PutText("<w:t xml:space=\"preserve\">");
 }
-GWFN void BeTab(void)       { Between("<w:tab/>"); }
-GWFN void BeLineBreak(void) { Between("<w:br/>"); }
-GWFN void BeChar(gwByte c)  { TextChar(c, gw->ch.family == 4); }
+
+/* Tabulator */
+GWFN void BeTab(void) { PutBetweenText("<w:tab/>"); }
+
+/* Zeilenwechsel im Absatz */
+GWFN void BeLineBreak(void) { PutBetweenText("<w:br/>"); }
+GWFN void BeChar(gwByte c) { PutGeosChar(c, state->charFormat.family == 4); }
 
 /* Datums- und Zeitformat fuer Word; Reihenfolge wie DateTimeFormat.
  * Gross-M ist der Monat, klein-m die Minute. */
-GWFN const char *DateFormat(gwWord f)
+GWFN const char *DateFormat(gwWord format)
 {
-    switch (f) {
-    case 0: case 1:   return "dddd, d. MMMM yyyy";
-    case 2: case 3:   return "d. MMMM yyyy";
-    case 6:           return "dddd, d. MMMM";
-    case 7:           return "d. MMMM";
-    case 8:           return "dd.MM.";
-    case 9:           return "MMMM yyyy";
-    case 10:          return "MM.yyyy";
-    case 11:          return "yyyy";
-    case 12:          return "MMMM";
-    case 13:          return "d";
-    case 14:          return "dddd";
-    case 15: case 19: return "HH:mm:ss";
-    case 16: case 20: return "HH:mm";
-    case 17:          return "HH";
-    case 18:          return "mm:ss";
+    switch (format) {
+    case 0:
+    case 1: return "dddd, d. MMMM yyyy";
+    case 2:
+    case 3: return "d. MMMM yyyy";
+    case 6: return "dddd, d. MMMM";
+    case 7: return "d. MMMM";
+    case 8: return "dd.MM.";
+    case 9: return "MMMM yyyy";
+    case 10: return "MM.yyyy";
+    case 11: return "yyyy";
+    case 12: return "MMMM";
+    case 13: return "d";
+    case 14: return "dddd";
+    case 15:
+    case 19: return "HH:mm:ss";
+    case 16:
+    case 20: return "HH:mm";
+    case 17: return "HH";
+    case 18: return "mm:ss";
     }
     return "dd.MM.yyyy";
 }
 /* Feld: w:fldSimple steht neben w:r, also den Lauf unterbrechen */
-GWFN void BeField(gwWord ch)
+GWFN void BeField(gwWord charToken)
 {
-    int date = 0;
-    (void)ch;
+    int isDate = 0;
+    (void)charToken;
     BeRunEnd();
-    Puts("<w:fldSimple w:instr=\" ");
-    switch (gw->gr.field) {
-    case GWF_PAGES:    Puts("NUMPAGES"); break;
-    case GWF_SECTION:  Puts("SECTION"); break;
-    case GWF_CREATED:  Puts("CREATEDATE"); date = 1; break;
-    case GWF_MODIFIED: Puts("SAVEDATE"); date = 1; break;
-    case GWF_NOW:      Puts("DATE"); date = 1; break;
-    default:           Puts("PAGE"); break;
+    PutText("<w:fldSimple w:instr=\" ");
+    switch (state->graphic.field) {
+    case GWF_PAGES: PutText("NUMPAGES"); break;
+    case GWF_SECTION: PutText("SECTION"); break;
+    case GWF_CREATED:
+        PutText("CREATEDATE");
+        isDate = 1;
+        break;
+    case GWF_MODIFIED:
+        PutText("SAVEDATE");
+        isDate = 1;
+        break;
+    case GWF_NOW:
+        PutText("DATE");
+        isDate = 1;
+        break;
+    default: PutText("PAGE"); break;
     }
-    if (date) {
-        Puts(" \\@ &quot;"); Puts(DateFormat(gw->gr.format)); Puts("&quot;");
-    } else switch (gw->gr.format) {
-    case 1: Puts(" \\* ALPHABETIC"); break;
-    case 2: Puts(" \\* alphabetic"); break;
-    case 3: Puts(" \\* ROMAN"); break;
-    case 4: Puts(" \\* roman"); break;
-    }
-    Puts(" \"><w:r>");
-    RunProps();
-    Puts(date ? "<w:t xml:space=\"preserve\"> </w:t></w:r></w:fldSimple>"
-              : "<w:t>1</w:t></w:r></w:fldSimple>");
+    if (isDate) {
+        PutText(" \\@ &quot;");
+        PutText(DateFormat(state->graphic.format));
+        PutText("&quot;");
+    } else
+        switch (state->graphic.format) {
+        case 1: PutText(" \\* ALPHABETIC"); break;
+        case 2: PutText(" \\* alphabetic"); break;
+        case 3: PutText(" \\* ROMAN"); break;
+        case 4: PutText(" \\* roman"); break;
+        }
+    PutText(" \"><w:r>");
+    PutRunProps();
+    PutText(isDate ? "<w:t xml:space=\"preserve\"> </w:t></w:r></w:fldSimple>"
+                   : "<w:t>1</w:t></w:r></w:fldSimple>");
     BeRunStart(0);
 }
 
@@ -265,139 +323,185 @@ GWCONST picNs[] =
     "<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
     "<pic:nvPicPr>";
 /* Bild n an der Textstelle; Verweis ueber rId(100+n) */
-GWFN void BeImage(unsigned n)
+GWFN void BeImage(unsigned imageNo)
 {
-    long cx = (long)gw->gr.w * 12700, cy = (long)gw->gr.h * 12700;
-    Puts("</w:t><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">"
-         "<wp:extent");
-    AttrNum("cx", cx); AttrNum("cy", cy);
-    Puts("/><wp:docPr"); AttrNum("id", n);
-    Puts(" name=\"Bild "); Num(n); Puts("\"/>");
-    Puts(picNs);
-    Puts("<pic:cNvPr"); AttrNum("id", n);
-    Puts(" name=\"image"); Num(n); Puts(".png\"/><pic:cNvPicPr/></pic:nvPicPr>"
-         "<pic:blipFill><a:blip r:embed=\"rId"); Num(100L + n);
-    Puts("\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
-         "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext");
-    AttrNum("cx", cx); AttrNum("cy", cy);
-    Puts("/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>"
-         "</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"
-         "<w:t xml:space=\"preserve\">");
+    long widthEmu = (long)state->graphic.width * 12700,
+         heightEmu = (long)state->graphic.height * 12700;
+    PutText("</w:t><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">"
+            "<wp:extent");
+    PutAttrNumber("cx", widthEmu);
+    PutAttrNumber("cy", heightEmu);
+    PutText("/><wp:docPr");
+    PutAttrNumber("id", imageNo);
+    PutText(" name=\"Bild ");
+    PutNumber(imageNo);
+    PutText("\"/>");
+    PutText(picNs);
+    PutText("<pic:cNvPr");
+    PutAttrNumber("id", imageNo);
+    PutText(" name=\"image");
+    PutNumber(imageNo);
+    PutText(".png\"/><pic:cNvPicPr/></pic:nvPicPr>"
+            "<pic:blipFill><a:blip r:embed=\"rId");
+    PutNumber(100L + imageNo);
+    PutText("\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
+            "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext");
+    PutAttrNumber("cx", widthEmu);
+    PutAttrNumber("cy", heightEmu);
+    PutText("/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>"
+            "</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            "<w:t xml:space=\"preserve\">");
 }
 
-GWFN void Rel(long id, const char *type, const char *target)
+/* einen Verweis rId<id> auf target schreiben, type = letzter Teil der Art */
+GWFN void PutRelation(long id, const char *type, const char *target)
 {
-    Puts("<Relationship Id=\"rId"); Num(id);
-    Puts("\" Type=\""); Puts(relType); Puts(type);
-    Puts("\" Target=\""); Puts(target); Puts("\"/>");
+    PutText("<Relationship Id=\"rId");
+    PutNumber(id);
+    PutText("\" Type=\"");
+    PutText(relType);
+    PutText(type);
+    PutText("\" Target=\"");
+    PutText(target);
+    PutText("\"/>");
 }
 /* Verweise eines Teils: seine Bilder, beim Haupttext auch der Rest */
-GWFN void Rels(const char *name)
+GWFN void PutPartRelations(const char *name)
 {
-    unsigned i;
-    if (!Open(name, 0)) return;
-    Puts(xmlHead); Puts(relsHead);
-    for (i = gw->partImage; i < gw->imageCount; i++) {
-        char t[32];
-        BeImageName(t, i + 1);
-        Rel(101L + i, "image", t + 5);      /* ohne "word/" */
+    unsigned imageNo;
+    if (!OpenEntry(name, 0)) return;
+    PutText(xmlHead);
+    PutText(relsHead);
+    for (imageNo = state->firstPartImage; imageNo < state->imageCount; imageNo++) {
+        char imageName[32];
+        BeImageName(imageName, imageNo + 1);
+        PutRelation(101L + imageNo, "image", imageName + 5); /* ohne "word/" */
     }
-    if (gw->part == GW_BODY) {
-        Rel(1, "styles", "styles.xml");
-        Rel(2, "settings", "settings.xml");
-        if (gw->page.hasHeader) Rel(3, "header", "header1.xml");
-        if (gw->page.hasFooter) Rel(4, "footer", "footer1.xml");
+    if (state->part == GW_BODY) {
+        PutRelation(1, "styles", "styles.xml");
+        PutRelation(2, "settings", "settings.xml");
+        if (state->page.hasHeader) PutRelation(3, "header", "header1.xml");
+        if (state->page.hasFooter) PutRelation(4, "footer", "footer1.xml");
     }
-    Puts("</Relationships>");
-    Close();
+    PutText("</Relationships>");
+    CloseEntry();
 }
 
 /* Seitenformat am Ende des Textes. Kopf- und Fusszeile stehen in
  * GeoWrite im Seitenrand; hier auf halber Hoehe, hoechstens 36 Punkt
  * vom Papierrand. */
-GWFN void Section(void)
+GWFN void PutSection(void)
 {
-    const GwPage *g = &gw->page;
-    long top = TW(g->top), bot = TW(g->bottom);
-    Puts("<w:sectPr>");
-    if (g->hasHeader) Puts("<w:headerReference w:type=\"default\" r:id=\"rId3\"/>");
-    if (g->hasFooter) Puts("<w:footerReference w:type=\"default\" r:id=\"rId4\"/>");
-    Puts("<w:pgSz"); AttrNum("w:w", g->w * 20L); AttrNum("w:h", g->h * 20L);
-    if (g->landscape) Puts(" w:orient=\"landscape\"");
-    Puts("/><w:pgMar"); AttrNum("w:top", top);
-    AttrNum("w:right", TW(g->right));
-    AttrNum("w:bottom", bot);
-    AttrNum("w:left", TW(g->left));
-    AttrNum("w:header", g->headPos ? TW(g->headPos) : top / 2 > 720 ? 720 : top / 2);
-    AttrNum("w:footer", g->footPos ? TW(g->footPos) : bot / 2 > 720 ? 720 : bot / 2);
-    Puts(" w:gutter=\"0\"/><w:cols");
-    if (g->cols > 1) {
-        AttrNum("w:num", g->cols);
-        if (g->rule) Puts(" w:sep=\"1\"");
+    const GwPage *page = &state->page;
+    long topTwips = TW(page->topMargin), bottomTwips = TW(page->bottomMargin);
+    PutText("<w:sectPr>");
+    if (page->hasHeader) PutText("<w:headerReference w:type=\"default\" r:id=\"rId3\"/>");
+    if (page->hasFooter) PutText("<w:footerReference w:type=\"default\" r:id=\"rId4\"/>");
+    PutText("<w:pgSz");
+    PutAttrNumber("w:w", page->width * 20L);
+    PutAttrNumber("w:h", page->height * 20L);
+    if (page->landscape) PutText(" w:orient=\"landscape\"");
+    PutText("/><w:pgMar");
+    PutAttrNumber("w:top", topTwips);
+    PutAttrNumber("w:right", TW(page->rightMargin));
+    PutAttrNumber("w:bottom", bottomTwips);
+    PutAttrNumber("w:left", TW(page->leftMargin));
+    PutAttrNumber("w:header", page->headerPos      ? TW(page->headerPos)
+                              : topTwips / 2 > 720 ? 720
+                                                   : topTwips / 2);
+    PutAttrNumber("w:footer", page->footerPos         ? TW(page->footerPos)
+                              : bottomTwips / 2 > 720 ? 720
+                                                      : bottomTwips / 2);
+    PutText(" w:gutter=\"0\"/><w:cols");
+    if (page->columns > 1) {
+        PutAttrNumber("w:num", page->columns);
+        if (page->columnRule) PutText(" w:sep=\"1\"");
     }
-    AttrNum("w:space", TW(g->colSpace));
-    Puts(g->titlePage ? "/><w:titlePg/></w:sectPr>" : "/></w:sectPr>");
+    PutAttrNumber("w:space", TW(page->columnSpace));
+    PutText(page->titlePage ? "/><w:titlePg/></w:sectPr>" : "/></w:sectPr>");
 }
 
-GWFN void HdrFtr(int part, const char *tag, const char *name, const char *rels)
+/* Kopf- oder Fusszeile als eigenen Teil samt Verweisen schreiben;
+ * tag ist sein aeusserstes Element */
+GWFN void PutHeaderFooter(int part, const char *tag, const char *name,
+                          const char *relsName)
 {
-    if (!Open(name, 0)) return;
-    gw->partImage = gw->imageCount;
-    Puts(xmlHead); Putc('<'); Puts(tag); Puts(docNs);
-    Walk(part);
-    Puts("</"); Puts(tag); Putc('>');
-    Close();
-    if (gw->imageCount > gw->partImage) Rels(rels);
+    if (!OpenEntry(name, 0)) return;
+    state->firstPartImage = state->imageCount;
+    PutText(xmlHead);
+    PutChar('<');
+    PutText(tag);
+    PutText(docNs);
+    ConvertDir(part);
+    PutText("</");
+    PutText(tag);
+    PutChar('>');
+    CloseEntry();
+    if (state->imageCount > state->firstPartImage) PutPartRelations(relsName);
 }
 
-GWFN void Override(const char *part, const char *type)
+/* Art eines Teils in [Content_Types].xml eintragen */
+GWFN void PutPartType(const char *partName, const char *contentType)
 {
-    Puts("<Override PartName=\"/word/"); Puts(part); Puts(ctWord);
-    Puts(type); Puts("+xml\"/>");
+    PutText("<Override PartName=\"/word/");
+    PutText(partName);
+    PutText(ctWord);
+    PutText(contentType);
+    PutText("+xml\"/>");
 }
 
 /* Alle Teile ausser den Bildern schreiben */
 GWFN void BeDocument(void)
 {
-    if (!Open("[Content_Types].xml", 0)) return;
-    Puts(xmlHead); Puts(ctHead);
-    Override("document", "document.main");
-    Override("styles", "styles");
-    Override("settings", "settings");
-    if (gw->page.hasHeader) Override("header1", "header");
-    if (gw->page.hasFooter) Override("footer1", "footer");
-    Puts("</Types>");
-    Close();
-    if (!Open("_rels/.rels", 0)) return;
-    Puts(xmlHead); Puts(relsHead);
-    Rel(1, "officeDocument", "word/document.xml");
-    Puts("</Relationships>");
-    Close();
-    if (gw->page.hasHeader)
-        HdrFtr(GW_HEADER, "w:hdr", "word/header1.xml", "word/_rels/header1.xml.rels");
-    if (gw->page.hasFooter)
-        HdrFtr(GW_FOOTER, "w:ftr", "word/footer1.xml", "word/_rels/footer1.xml.rels");
-    if (!Open("word/document.xml", 0)) return;
-    gw->partImage = gw->imageCount;
-    Puts(xmlHead); Puts("<w:document"); Puts(docNs); Puts("<w:body>");
-    Walk(GW_BODY);
-    Section();
-    Puts("</w:body></w:document>");
-    Close();
-    Rels("word/_rels/document.xml.rels");
-    if (!Open("word/styles.xml", 0)) return;
-    Puts(xmlHead); Puts(stylesXml);
-    Close();
-    if (!Open("word/settings.xml", 0)) return;
-    Puts(xmlHead);
-    Puts("<w:settings xmlns:w=\"http://schemas.openxmlformats.org/"
-         "wordprocessingml/2006/main\">");
-    Val("defaultTabStop", gw->page.defTab ? TW(gw->page.defTab) : 720);
+    if (!OpenEntry("[Content_Types].xml", 0)) return;
+    PutText(xmlHead);
+    PutText(ctHead);
+    PutPartType("document", "document.main");
+    PutPartType("styles", "styles");
+    PutPartType("settings", "settings");
+    if (state->page.hasHeader) PutPartType("header1", "header");
+    if (state->page.hasFooter) PutPartType("footer1", "footer");
+    PutText("</Types>");
+    CloseEntry();
+    if (!OpenEntry("_rels/.rels", 0)) return;
+    PutText(xmlHead);
+    PutText(relsHead);
+    PutRelation(1, "officeDocument", "word/document.xml");
+    PutText("</Relationships>");
+    CloseEntry();
+    if (state->page.hasHeader)
+        PutHeaderFooter(GW_HEADER, "w:hdr", "word/header1.xml",
+                        "word/_rels/header1.xml.rels");
+    if (state->page.hasFooter)
+        PutHeaderFooter(GW_FOOTER, "w:ftr", "word/footer1.xml",
+                        "word/_rels/footer1.xml.rels");
+    if (!OpenEntry("word/document.xml", 0)) return;
+    state->firstPartImage = state->imageCount;
+    PutText(xmlHead);
+    PutText("<w:document");
+    PutText(docNs);
+    PutText("<w:body>");
+    ConvertDir(GW_BODY);
+    PutSection();
+    PutText("</w:body></w:document>");
+    CloseEntry();
+    PutPartRelations("word/_rels/document.xml.rels");
+    if (!OpenEntry("word/styles.xml", 0)) return;
+    PutText(xmlHead);
+    PutText(stylesXml);
+    CloseEntry();
+    if (!OpenEntry("word/settings.xml", 0)) return;
+    PutText(xmlHead);
+    PutText("<w:settings xmlns:w=\"http://schemas.openxmlformats.org/"
+            "wordprocessingml/2006/main\">");
+    PutValueTag("defaultTabStop",
+                state->page.defaultTab ? TW(state->page.defaultTab) : 720);
     /* Abstaende vor und nach Absaetzen zusammenzaehlen wie GeoWrite,
      * nicht nur den groesseren nehmen. Ohne compatibilityMode meldet
      * Word 2010 und neuer den "Kompatibilitaetsmodus". */
-    Puts("<w:compat><w:doNotUseHTMLParagraphAutoSpacing/><w:compatSetting w:name=\"compatibilityMode\""
-         " w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/>"
-         "</w:compat></w:settings>");
-    Close();
+    PutText(
+        "<w:compat><w:doNotUseHTMLParagraphAutoSpacing/><w:compatSetting w:name=\"compatibilityMode\""
+        " w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/>"
+        "</w:compat></w:settings>");
+    CloseEntry();
 }
