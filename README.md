@@ -178,8 +178,14 @@ Farbe, Laufweite, Zeichenbreite, Ausrichtung, Einzüge, Abstände, Zeilenhöhe,
 Tabstopps, Rahmen, Hintergrund, Spalten- und Seitenumbrüche,
 Seitenformat, Felder (Seitenzahl, Datum) und Bilder im Text als PNG.
 
-Nicht übernommen werden Kopf- und Fußzeilen sowie frei platzierte
-Grafik und Textrahmen: GeoWrite übergibt sie beim Export nicht.
+Kopf- und Fußzeile kommen mit, wenn GeoWrite sie übergibt. Das kann nur
+ein erweitertes GeoWrite (Feld `TTBH_headerFooter`); mit einem älteren
+fehlen sie, sonst ändert sich nichts. Bei mehreren Abschnitten gelten
+Kopf- und Fußzeile des Abschnitts mit dem meisten Text; ein Deckblatt
+davor bleibt frei.
+
+Nicht übernommen werden frei platzierte Grafik und Textrahmen:
+GeoWrite übergibt sie beim Export nicht.
 Das PC-Programm [gw2doc](https://github.com/JMGeithain/gw2doc) liest das
 Dokument selbst und übernimmt sie.
 Außerdem fehlen Namen der Formatvorlagen, Hyperlinks und abweichende
@@ -195,10 +201,10 @@ Seitenformate späterer Abschnitte.
 Der Kern ist derselbe wie im PC-Programm `gw2doc`; die Teile unter
 `GW_SHAPES` gelten nur dort.
 
-`docx.lib` 49944 Byte, SHA256
-`7c4807d673928fb30441de4725e60674bab478cd0a9ecb0227051fba993b0ba4`;
-`docxec.lib` 71816 Byte, SHA256
-`1b21722bf142f65d976a8ab006902319b634486135eb29d4376e57ab077583b7`.
+`docx.lib` 51180 Byte, SHA256
+`88820f992180b6c2b2ba06a460b8028b21d1c6e2956d2cc70d20f930a99fef93`;
+`docxec.lib` 73772 Byte, SHA256
+`7f5ad237dc207114f25ea5a03bb123514bbfe410f0c90b23c59213a12a753d6a`.
 
 Geprüft in GeoWrite (FreeGEOS CI-latest vom 30.12.2026, DOSBox):
 Import von `t11-lo.docx`, Export als DOCX und ODT, Ansicht in
