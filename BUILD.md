@@ -94,8 +94,8 @@ vorhanden), Testdateien nach `DOCUMENT`, per Basebox starten
 - GEOS-Zeichensatz ist nicht CP437: Tabelle aus
   `Ansi1252ToGeos` des RTF-Translators (`charset.goc`),
   z. B. Ü=0x86, ß=0xA7, ä=0x8A, ö=0x9A, ü=0x9F.
-- Token-ID 16481 (`TLTX`) tauchte in den gescannten `.gp`-Dateien
-  unter `Library`/`Appl` nicht auf; vor Upstream endgültig klären.
+- Token `TLTX`/16506: die Hersteller-ID, gemeinsam mit dem
+  ODT-Translator (bis 30.12.2026: 16481).
 
 ## Bilder/Tabellen/Listen (15.12.2026)
 

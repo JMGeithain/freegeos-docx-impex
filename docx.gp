@@ -14,8 +14,9 @@ name docx.lib
 # Library im System eindeutig kennzeichnet.
 longname "DOCX Translator"
 tokenchars "TLTX"
-# TODO vor Upstream: freie Token-ID pruefen (RTF=16431, MiniZip=16480)
-tokenid 16481
+# Token-ID = Hersteller-ID von JMGeithain. DOCX- und ODT-Translator
+# teilen sich das Token, wie auch RTF und WinWord8 (TLTX/16431).
+tokenid 16506
 
 # Art: eine Library, von der es nur eine Instanz gibt
 # (single) - der Translator haelt seinen Zustand in

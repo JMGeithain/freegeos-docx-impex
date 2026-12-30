@@ -157,8 +157,7 @@ anforderung für den ijgjpeg-Fehlerkontext fehl, meldet
 `_set_error_handler` jetzt ehrlich Fehlschlag (Rückgabe 1,
 Null-Handle) und das JPEG-Bild wird übersprungen, statt mit
 leerem Fehlerkontext weiterzulaufen (wie im ODT-Import).
-vor Upstream-PR an bluewaysw/pcgeos Token-ID 16481 endgültig
-als frei bestätigen.
+Token: `TLTX`/16506 (Hersteller-ID), gemeinsam mit dem ODT-Translator.
 
 Alle Quelldateien sind ausführlich auf Deutsch kommentiert: Jede
 größere Datei beginnt mit einer Leseanleitung, und die einzelnen
@@ -202,9 +201,9 @@ Der Kern ist derselbe wie im PC-Programm `gw2doc`; die Teile unter
 `GW_SHAPES` gelten nur dort.
 
 `docx.lib` 51180 Byte, SHA256
-`88820f992180b6c2b2ba06a460b8028b21d1c6e2956d2cc70d20f930a99fef93`;
+`83ca4b5d13eab3848d680a9bd53496752fd76bc59a61d344efb08352f3dbdb65`;
 `docxec.lib` 73772 Byte, SHA256
-`7f5ad237dc207114f25ea5a03bb123514bbfe410f0c90b23c59213a12a753d6a`.
+`514124aafbdb8250ff9bc26b2d7e28931daed2bafa5ef4673ae327828271fa49`.
 
 Geprüft in GeoWrite (FreeGEOS CI-latest vom 30.12.2026, DOSBox):
 Import von `t11-lo.docx`, Export als DOCX und ODT, Ansicht in
