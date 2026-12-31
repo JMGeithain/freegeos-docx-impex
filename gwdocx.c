@@ -8,6 +8,7 @@
  *   word/header1.xml, footer1.xml Kopf- und Fusszeile
  *   word/document.xml             der Text
  *   word/styles.xml, settings.xml Vorgaben
+ *   docProps/core.xml             Dateieigenschaften: erstellt, geaendert
  *   word/_rels/...rels             Verweise (rIdN) auf Bilder usw.
  *   word/media/imageN.png         die Bilder
  * Formate stehen direkt am Text (w:rPr, w:pPr). Die Reihenfolge der
@@ -312,8 +313,13 @@ GWFN void BeField(gwWord charToken)
         }
     PutText(" \"><w:r>");
     PutRunProps();
-    PutText(isDate ? "<w:t xml:space=\"preserve\"> </w:t></w:r></w:fldSimple>"
-                   : "<w:t>1</w:t></w:r></w:fldSimple>");
+    /* Was hier steht, zeigt Word, bis es das Feld auffrischt */
+    PutText("<w:t xml:space=\"preserve\">");
+    if (isDate)
+        PutEscaped(state->graphic.text);
+    else
+        PutChar('1');
+    PutText("</w:t></w:r></w:fldSimple>");
     BeRunStart(0);
 }
 
@@ -450,6 +456,34 @@ GWFN void PutPartType(const char *partName, const char *contentType)
     PutText("+xml\"/>");
 }
 
+/* einen Zeitpunkt der Dateieigenschaften schreiben, tag = created, modified */
+GWFN void PutPropertyDate(const char *tag, const GwStamp *stamp)
+{
+    if (!stamp->date) return;
+    PutText("<dcterms:");
+    PutText(tag);
+    PutText(" xsi:type=\"dcterms:W3CDTF\">");
+    PutStamp(stamp);
+    PutText("Z</dcterms:");
+    PutText(tag);
+    PutChar('>');
+}
+
+/* Dateieigenschaften. Das Z verlangt eigentlich Weltzeit; GEOS kennt keine
+ * Zeitzone, darum steht dort die Ortszeit. */
+GWFN void PutCoreProperties(void)
+{
+    if (!OpenEntry("docProps/core.xml", 0)) return;
+    PutText(xmlHead);
+    PutText("<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/"
+            "2006/metadata/core-properties\" xmlns:dcterms=\"http://purl.org/dc/terms/\""
+            " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">");
+    PutPropertyDate("created", &state->page.created);
+    PutPropertyDate("modified", &state->page.modified);
+    PutText("</cp:coreProperties>");
+    CloseEntry();
+}
+
 /* Alle Teile ausser den Bildern schreiben */
 GWFN void BeDocument(void)
 {
@@ -461,12 +495,16 @@ GWFN void BeDocument(void)
     PutPartType("settings", "settings");
     if (state->page.hasHeader) PutPartType("header1", "header");
     if (state->page.hasFooter) PutPartType("footer1", "footer");
-    PutText("</Types>");
+    PutText("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/"
+            "vnd.openxmlformats-package.core-properties+xml\"/></Types>");
     CloseEntry();
     if (!OpenEntry("_rels/.rels", 0)) return;
     PutText(xmlHead);
     PutText(relsHead);
     PutRelation(1, "officeDocument", "word/document.xml");
+    PutText("<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/"
+            "2006/relationships/metadata/core-properties\" "
+            "Target=\"docProps/core.xml\"/>");
     PutText("</Relationships>");
     CloseEntry();
     if (state->page.hasHeader)
@@ -486,6 +524,7 @@ GWFN void BeDocument(void)
     PutText("</w:body></w:document>");
     CloseEntry();
     PutPartRelations("word/_rels/document.xml.rels");
+    PutCoreProperties();
     if (!OpenEntry("word/styles.xml", 0)) return;
     PutText(xmlHead);
     PutText(stylesXml);
